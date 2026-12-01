@@ -1,8 +1,5 @@
 from fastapi import APIRouter
-from .endpoints import annotations, health
-from routers import annotations as batch_annotations
+from .endpoints import auth
 
 api_router = APIRouter()
-api_router.include_router(annotations.router)
-api_router.include_router(health.router)
-api_router.include_router(batch_annotations.router)
+api_router.include_router(auth.router, prefix="/auth", tags=["auth"])

@@ -7,16 +7,17 @@ import os
 import openai
 from database import get_db
 from models import User, Project, Document, Annotation
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from datetime import datetime
+from uuid import UUID
 import uvicorn
 from typing import List
 from api.v1.api import api_router
-from routers import auth, documents, annotations
-from middleware.error_handler import ErrorHandler
 from core.config import settings
 from core.logging import setup_logging, logger
 from core.middleware import error_handler
+from services.ai_annotation_service import AIAnnotationService, AIAnnotationError
+from core.deps import get_current_user
 
 load_dotenv()
 openai.api_key = os.getenv("OPENAI_API_KEY")
@@ -44,9 +45,6 @@ async def middleware(request: Request, call_next):
     return await error_handler(request, call_next)
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
-app.include_router(auth.router, prefix="/auth")
-app.include_router(documents.router)
-app.include_router(annotations.router)
 
 class DocumentRequest(BaseModel):
     text: str
@@ -118,6 +116,7 @@ async def annotate_document(
 @app.post("/api/projects")
 async def create_project(
     project_data: dict = Body(...),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     try:
@@ -152,7 +151,10 @@ async def create_project(
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/projects")
-async def get_projects(db: AsyncSession = Depends(get_db)):
+async def get_projects(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
     try:
         result = await db.execute(select(Project))
         projects = result.scalars().all()
@@ -160,6 +162,7 @@ async def get_projects(db: AsyncSession = Depends(get_db)):
             {
                 "id": str(p.id),
                 "name": p.name,
+                "description": p.description,
                 "schema": p.schema,
                 "created_at": p.created_at.isoformat(),
                 "updated_at": p.updated_at.isoformat()
@@ -169,6 +172,26 @@ async def get_projects(db: AsyncSession = Depends(get_db)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.get("/api/projects/{project_id}")
+async def get_project(
+    project_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    try:
+        project_key = UUID(project_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Project not found")
+    project = await db.get(Project, project_key)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return {
+        "id": str(project.id),
+        "name": project.name,
+        "description": project.description,
+        "schema": project.schema or {},
+    }
+
 @app.get("/config")
 def get_config():
     return {"db_url": os.getenv("DATABASE_URL")}
@@ -176,23 +199,47 @@ def get_config():
 @app.get("/api/projects/{project_id}/documents")
 async def get_project_documents(
     project_id: str,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
         select(Document).where(Document.project_id == project_id)
     )
     documents = result.scalars().all()
+    document_ids = [doc.id for doc in documents]
+    annotated_ids = set()
+    if document_ids:
+        annotation_result = await db.execute(
+            select(Annotation.document_id).where(Annotation.document_id.in_(document_ids))
+        )
+        annotated_ids = set(annotation_result.scalars().all())
     return [{
-        "id": doc.id,
+        "id": str(doc.id),
         "content": doc.content,
         "metadata": {
-            "status": "annotated" if doc.annotations else "pending"
+            "status": "annotated" if doc.id in annotated_ids else "pending"
         }
     } for doc in documents]
+
+@app.get("/api/documents/{document_id}")
+async def get_document(
+    document_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    document = await db.get(Document, document_id)
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return {
+        "id": str(document.id),
+        "project_id": str(document.project_id),
+        "content": document.content,
+    }
 
 @app.get("/api/documents/{document_id}/annotations")
 async def get_document_annotations(
     document_id: str,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
@@ -200,6 +247,92 @@ async def get_document_annotations(
     )
     annotations = result.scalars().all()
     return [{"id": ann.id, "content": ann.content} for ann in annotations]
+
+@app.put("/api/documents/{document_id}/annotations")
+async def save_document_annotations(
+    document_id: str,
+    annotations: List[dict] = Body(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    document = await db.get(Document, document_id)
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    await db.execute(
+        delete(Annotation).where(
+            Annotation.document_id == document_id,
+            Annotation.model_version == "manual",
+        )
+    )
+    if annotations:
+        db.add(Annotation(
+            document_id=document_id,
+            content=annotations,
+            model_version="manual",
+            confidence_score=1.0,
+        ))
+    await db.commit()
+    return {"annotations": annotations}
+
+@app.post("/api/annotations/batch/{project_id}")
+async def batch_annotate_documents(
+    project_id: str,
+    document_ids: List[str] = Body(...),
+    model: str = "gpt-3.5-turbo",
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    if model not in {"gpt-3.5-turbo", "gpt-4"}:
+        raise HTTPException(status_code=400, detail="Unsupported annotation model")
+
+    try:
+        project_key = UUID(project_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Project not found")
+    project = await db.get(Project, project_key)
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    if not document_ids:
+        raise HTTPException(status_code=400, detail="Select at least one document")
+
+    result = await db.execute(
+        select(Document).where(
+            Document.project_id == project_id,
+            Document.id.in_(document_ids),
+        )
+    )
+    documents = result.scalars().all()
+    if not documents:
+        raise HTTPException(status_code=404, detail="No matching documents found")
+
+    service = AIAnnotationService(model)
+    saved = []
+    failures = []
+    for document in documents:
+        try:
+            annotation = await service.annotate_document(document, project, db)
+            row = Annotation(
+                document_id=document.id,
+                content=annotation,
+                model_version=model,
+                confidence_score=annotation.get("confidence", 0),
+            )
+            db.add(row)
+            saved.append((document.id, annotation))
+        except AIAnnotationError:
+            failures.append(document.id)
+
+    await db.commit()
+    return {
+        "message": f"Annotated {len(saved)} of {len(documents)} documents",
+        "annotations": [
+            {"document_id": document_id, "content": content}
+            for document_id, content in saved
+        ],
+        "failed_document_ids": failures,
+    }
 
 @app.put("/api/documents/{document_id}")
 async def update_document(
