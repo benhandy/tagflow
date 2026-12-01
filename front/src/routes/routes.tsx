@@ -1,41 +1,31 @@
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import React from 'react';
+import { Navigate, Route, Routes as RouterRoutes } from 'react-router-dom';
 import { Layout } from '../components/layout/Layout';
-import { ProjectView } from '../views/ProjectView';
-import { ProjectList } from '../views/ProjectList';
-import { DocumentAnnotator } from '../components/DocumentAnnotator';
+import { DocumentAnnotationView } from '../views/DocumentAnnotationView';
 import { LoginView } from '../views/LoginView';
+import { ProjectList } from '../views/ProjectList';
+import { ProjectView } from '../views/ProjectView';
 import { ProtectedRoute } from './ProtectedRoute';
 
-export const router = createBrowserRouter([
-  {
-    path: '/login',
-    element: <LoginView />
-  },
-  {
-    path: '/',
-    element: <ProtectedRoute><Layout /></ProtectedRoute>,
-    children: [
-      {
-        index: true,
-        element: <Navigate to="/projects" replace />
-      },
-      {
-        path: 'projects',
-        children: [
-          {
-            index: true,
-            element: <ProjectList />
-          },
-          {
-            path: ':projectId',
-            element: <ProjectView />
-          },
-          {
-            path: ':projectId/documents/:documentId',
-            element: <DocumentAnnotator />
-          }
-        ]
+export const Routes: React.FC = () => (
+  <RouterRoutes>
+    <Route path="/login" element={<LoginView />} />
+    <Route
+      path="/"
+      element={
+        <ProtectedRoute>
+          <Layout />
+        </ProtectedRoute>
       }
-    ]
-  }
-]); 
+    >
+      <Route index element={<Navigate to="/projects" replace />} />
+      <Route path="projects" element={<ProjectList />} />
+      <Route path="projects/:projectId" element={<ProjectView />} />
+      <Route
+        path="projects/:projectId/documents/:documentId"
+        element={<DocumentAnnotationView />}
+      />
+    </Route>
+    <Route path="*" element={<Navigate to="/projects" replace />} />
+  </RouterRoutes>
+);

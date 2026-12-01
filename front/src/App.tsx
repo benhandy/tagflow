@@ -1,16 +1,19 @@
 import React from 'react';
-import { BrowserRouter as Router } from 'react-router-dom';
+import { BrowserRouter } from 'react-router-dom';
 import { AuthProvider } from './contexts/AuthContext';
-import { Routes } from './routes';
+import { ThemeProvider } from './design-system/ThemeProvider';
+import { Routes } from './routes/routes';
 
 function App() {
   return (
-    <Router>
+    <BrowserRouter>
       <AuthProvider>
-        <Routes />
+        <ThemeProvider>
+          <Routes />
+        </ThemeProvider>
       </AuthProvider>
-    </Router>
+    </BrowserRouter>
   );
 }
 
-export default App; 
+export default App;

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { apiClient } from '../services/api';
 
 interface AuthContextType {
@@ -12,21 +12,13 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [user, setUser] = useState(null);
-
-  useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      setIsAuthenticated(true);
-      // TODO: Fetch user profile
-    }
-  }, []);
+  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(localStorage.getItem('token')));
+  const [user, setUser] = useState<{ email: string } | null>(null);
 
   const login = async (email: string, password: string) => {
-    const response = await apiClient.login(email, password);
+    await apiClient.login(email, password);
     setIsAuthenticated(true);
-    // TODO: Set user profile
+    setUser({ email });
   };
 
   const signup = async (userData: any) => {
@@ -54,4 +46,4 @@ export const useAuth = () => {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
-}; 
+};

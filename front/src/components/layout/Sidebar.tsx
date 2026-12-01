@@ -10,8 +10,6 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { label: 'Projects', path: '/projects' },
-  { label: 'Recent Documents', path: '/recent' },
-  { label: 'Statistics', path: '/stats' },
 ];
 
 export const Sidebar: React.FC = () => {
@@ -35,4 +33,4 @@ export const Sidebar: React.FC = () => {
       </nav>
     </aside>
   );
-}; 
+};

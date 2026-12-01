@@ -1,10 +1,20 @@
-import React, { useEffect, useState } from 'react';
-import { BatchAnnotationProvider } from '../contexts/BatchAnnotationContext';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BatchAnnotationPanel } from '../components/BatchAnnotationPanel';
 import { SelectableDocument } from '../components/SelectableDocument';
-import { DocumentAnnotator } from '../components/DocumentAnnotator';
-import { Typography } from '../design-system/components/Typography';
+import { Alert } from '../design-system/components/Alert';
+import { Card } from '../design-system/components/Card';
 import { LoadingSpinner } from '../design-system/components/LoadingSpinner';
+import { Typography } from '../design-system/components/Typography';
+import { BatchAnnotationProvider } from '../contexts/BatchAnnotationContext';
+import { apiClient } from '../services/api';
+
+interface Project {
+  id: string;
+  name: string;
+  description?: string;
+  schema?: { labels?: string[]; type?: string };
+}
 
 interface Document {
   id: string;
@@ -12,58 +22,103 @@ interface Document {
   status: string;
 }
 
-export const ProjectView: React.FC<{ projectId: string }> = ({ projectId }) => {
+export const ProjectView: React.FC = () => {
+  const { projectId = '' } = useParams<{ projectId: string }>();
+  const navigate = useNavigate();
+  const [project, setProject] = useState<Project | null>(null);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedDocument, setSelectedDocument] = useState<Document | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const loadDocuments = async () => {
-    // Implement document loading logic
-  };
-
-  useEffect(() => {
-    loadDocuments();
+  const loadProject = useCallback(async () => {
+    const [projectResult, documentResults] = await Promise.all([
+      apiClient.getProject(projectId),
+      apiClient.getProjectDocuments(projectId),
+    ]);
+    setProject(projectResult);
+    setDocuments(documentResults.map((document: any) => ({
+      id: String(document.id),
+      content: document.content || '',
+      status: document.metadata?.status || document.status || 'pending',
+    })));
   }, [projectId]);
 
-  if (loading) {
-    return <LoadingSpinner />;
-  }
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    setError(null);
+    Promise.all([
+      apiClient.getProject(projectId),
+      apiClient.getProjectDocuments(projectId),
+    ])
+      .then(([projectResult, documentResults]) => {
+        if (!active) return;
+        setProject(projectResult);
+        setDocuments(documentResults.map((document: any) => ({
+          id: String(document.id),
+          content: document.content || '',
+          status: document.metadata?.status || document.status || 'pending',
+        })));
+      })
+      .catch(() => {
+        if (active) setError('Could not load this project. Please try again.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [projectId]);
+
+  const refreshProject = async () => {
+    try {
+      setError(null);
+      await loadProject();
+    } catch {
+      setError('Could not refresh this project. Please try again.');
+    }
+  };
+
+  if (loading) return <LoadingSpinner />;
 
   return (
     <BatchAnnotationProvider>
-      <div className="space-y-6">
-        <Typography variant="h2">Project Documents</Typography>
-        
-        <BatchAnnotationPanel 
-          projectId={projectId}
-          onComplete={loadDocuments}
-        />
+      <section className="mx-auto max-w-5xl space-y-6 p-6">
+        <Link to="/projects" className="text-primary-main">← All projects</Link>
+        {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
+        {project && (
+          <>
+            <div>
+              <Typography variant="h2">{project.name}</Typography>
+              {project.description && <Typography variant="body2">{project.description}</Typography>}
+              <Typography variant="caption">
+                {project.schema?.type || 'Annotation project'}
+              </Typography>
+            </div>
 
-        {selectedDocument ? (
-          <DocumentAnnotator
-            document={selectedDocument}
-            projectSchema={project.schema}
-            onSave={async (annotations) => {
-              // Implement save logic
-              await saveAnnotations(selectedDocument.id, annotations);
-              loadDocuments();
-              setSelectedDocument(null);
-            }}
-          />
-        ) : (
-          <div className="space-y-4">
-            {documents.map(doc => (
-              <SelectableDocument
-                key={doc.id}
-                id={doc.id}
-                content={doc.content}
-                status={doc.status}
-                onClick={() => setSelectedDocument(doc)}
-              />
-            ))}
-          </div>
+            <BatchAnnotationPanel projectId={projectId} onComplete={refreshProject} />
+
+            {documents.length === 0 ? (
+              <Card className="p-6">
+                <Typography variant="body1">This project has no documents yet.</Typography>
+              </Card>
+            ) : (
+              <section className="space-y-3" aria-label="Project documents">
+                <Typography variant="h3">Documents ({documents.length})</Typography>
+                {documents.map((document) => (
+                  <SelectableDocument
+                    key={document.id}
+                    id={document.id}
+                    content={document.content}
+                    status={document.status}
+                    onClick={() => navigate(`/projects/${projectId}/documents/${document.id}`)}
+                  />
+                ))}
+              </section>
+            )}
+          </>
         )}
-      </div>
+      </section>
     </BatchAnnotationProvider>
   );
-}; 
+};
