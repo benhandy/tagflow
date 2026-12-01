@@ -92,7 +92,13 @@ export class ApiClient {
   async getDocumentAnnotations(documentId: string) {
     return this.api.get(`/documents/${documentId}/annotations`).then(res => res.data);
   }
+
+  async batchAnnotate(projectId: string, documentIds: string[], model: string) {
+    return this.api
+      .post(`/api/annotations/batch/${projectId}`, documentIds, { params: { model } })
+      .then(res => res.data);
+  }
 }
 
 // Create a singleton instance
-export const apiClient = new ApiClient(); 
+export const apiClient = new ApiClient();

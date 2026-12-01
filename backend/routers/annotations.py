@@ -126,6 +126,8 @@ async def batch_annotate_documents(
             "annotations": stored_annotations
         }
         
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -151,4 +153,4 @@ async def correct_annotation(
     await ai_service.learn_from_corrections(db, annotation.document_id, corrections)
     
     await db.commit()
-    return {"message": "Annotation corrected and AI model updated"} 
+    return {"message": "Annotation corrected and AI model updated"}

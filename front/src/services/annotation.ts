@@ -1,4 +1,4 @@
-import { api } from './api';
+import { apiClient } from './api';
 
 export interface AnnotationRequest {
   documentIds: string[];
@@ -7,10 +7,10 @@ export interface AnnotationRequest {
 
 export const annotationService = {
   async batchAnnotate(projectId: string, request: AnnotationRequest) {
-    return api.post(`/api/annotations/batch/${projectId}`, request);
+    return apiClient.batchAnnotate(projectId, request.documentIds, request.model || 'gpt-3.5-turbo');
   },
   
   async getAnnotations(documentId: string) {
-    return api.get(`/api/annotations/document/${documentId}`);
+    return apiClient.getDocumentAnnotations(documentId);
   }
-}; 
+};
