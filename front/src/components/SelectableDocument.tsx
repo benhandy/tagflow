@@ -19,40 +19,43 @@ export const SelectableDocument: React.FC<SelectableDocumentProps> = ({
   const { isSelected, addDocument, removeDocument } = useBatchAnnotation();
   const selected = isSelected(id);
 
-  const handleToggle = (e: React.MouseEvent) => {
-    e.preventDefault();
+  const handleSelectionChange = () => {
     if (selected) {
       removeDocument(id);
     } else {
       addDocument(id);
     }
-    onClick?.();
   };
 
   return (
-    <Card 
+    <Card
       className={`
-        p-4 cursor-pointer transition-all
+        p-4 transition-all
         ${selected ? 'border-primary-main bg-primary-light/10' : ''}
       `}
-      onClick={handleToggle}
     >
       <div className="flex items-start space-x-4">
         <input
           type="checkbox"
           checked={selected}
-          onChange={() => {}}
+          onChange={handleSelectionChange}
+          aria-label={`Select document ${id} for batch annotation`}
           className="mt-1"
         />
-        <div className="flex-1">
+        <button
+          type="button"
+          className="flex-1 text-left"
+          onClick={onClick}
+          aria-label="Open document for annotation"
+        >
           <Typography variant="body1" className="mb-2">
-            {content.substring(0, 100)}...
+            {content.substring(0, 100)}{content.length > 100 ? '…' : ''}
           </Typography>
           <Typography variant="caption" color="secondary">
             Status: {status}
           </Typography>
-        </div>
+        </button>
       </div>
     </Card>
   );
-}; 
+};

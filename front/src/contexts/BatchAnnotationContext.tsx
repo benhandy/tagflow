@@ -14,7 +14,7 @@ export const BatchAnnotationProvider: React.FC<{ children: React.ReactNode }> = 
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
 
   const addDocument = (id: string) => {
-    setSelectedDocuments(prev => [...prev, id]);
+    setSelectedDocuments(prev => prev.includes(id) ? prev : [...prev, id]);
   };
 
   const removeDocument = (id: string) => {
@@ -46,4 +46,4 @@ export const useBatchAnnotation = () => {
     throw new Error('useBatchAnnotation must be used within a BatchAnnotationProvider');
   }
   return context;
-}; 
+};
