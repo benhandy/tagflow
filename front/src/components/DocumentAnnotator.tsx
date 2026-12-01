@@ -96,7 +96,7 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
       />
 
       <div className="mt-4">
-        <Typography variant="h4" className="mb-2">
+        <Typography variant="h3" className="mb-2">
           Annotations ({annotations.length})
         </Typography>
         <div className="space-y-2">
@@ -122,4 +122,4 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
       </div>
     </Card>
   );
-}; 
+};

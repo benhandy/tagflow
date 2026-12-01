@@ -1,21 +1,23 @@
 import React, { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { useApi } from '../hooks/useApi';
 
 export function LoginForm() {
   const { login } = useAuth();
-  const { loading, error } = useApi();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setLoading(true);
+    setError(null);
     try {
       await login(email, password);
-      // Redirect to dashboard or show success message
-    } catch (err) {
-      // Handle error
-      console.error('Login failed:', err);
+    } catch {
+      setError('Sign-in failed. Check your email and password, then try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -47,7 +49,7 @@ export function LoginForm() {
       </div>
       {error && (
         <div className="text-red-600 text-sm">
-          {error.message}
+          {error}
         </div>
       )}
       <button
@@ -59,4 +61,4 @@ export function LoginForm() {
       </button>
     </form>
   );
-} 
+}

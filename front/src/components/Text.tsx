@@ -1,5 +1,4 @@
 import React from 'react';
-import classNames from 'classnames';
 
 interface TextProps {
   variant?: 'h1' | 'h2' | 'h3' | 'body1' | 'body2' | 'caption';
@@ -14,11 +13,6 @@ export const Text: React.FC<TextProps> = ({
   children,
   className,
 }) => {
-  const baseStyles = {
-    'text-neutral-text-primary': color === 'primary',
-    'text-neutral-text-secondary': color === 'secondary',
-  };
-
   const variantStyles = {
     h1: 'text-4xl font-bold',
     h2: 'text-3xl font-semibold',
@@ -28,15 +22,17 @@ export const Text: React.FC<TextProps> = ({
     caption: 'text-xs',
   };
 
+  const classes = [
+    color === 'primary' ? 'text-neutral-text-primary' : 'text-neutral-text-secondary',
+    variantStyles[variant],
+    className,
+  ].filter(Boolean).join(' ');
+
   return (
     <span
-      className={classNames(
-        baseStyles,
-        variantStyles[variant],
-        className
-      )}
+      className={classes}
     >
       {children}
     </span>
   );
-}; 
+};

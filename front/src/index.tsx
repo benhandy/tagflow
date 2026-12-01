@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import './index.css';
-import App from './App.tsx';
+import App from './App';
 
 const root = document.getElementById('root') as HTMLElement;
 
@@ -10,4 +10,4 @@ ReactDOM.render(
     <App />
   </React.StrictMode>,
   root
-); 
+);

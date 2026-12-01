@@ -1,6 +1,5 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
 
 const features = [
   {
@@ -31,23 +30,17 @@ export const LandingPage: React.FC = () => {
       {/* Hero Section */}
       <section className="px-4 py-20 mx-auto max-w-7xl sm:px-6 lg:px-8">
         <div className="text-center">
-          <motion.h1 
+          <h1
             className="text-4xl font-extrabold tracking-tight text-neutral-text-primary sm:text-5xl md:text-6xl"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
           >
             <span className="block">Streamline Your</span>
             <span className="block text-primary-main">Data Annotation Workflow</span>
-          </motion.h1>
-          <motion.p 
+          </h1>
+          <p
             className="max-w-md mx-auto mt-3 text-base text-neutral-text-secondary"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.2 }}
           >
             TagFlow combines AI-powered automation with intuitive interfaces to make data annotation faster, easier, and more accurate.
-          </motion.p>
+          </p>
           <div className="max-w-md mx-auto mt-5 sm:flex sm:justify-center md:mt-8">
             <div className="rounded-md shadow">
               <Link
@@ -82,11 +75,9 @@ export const LandingPage: React.FC = () => {
           <div className="mt-10">
             <div className="space-y-10 md:space-y-0 md:grid md:grid-cols-2 md:gap-x-8 md:gap-y-10">
               {features.map((feature) => (
-                <motion.div 
+                <div
                   key={feature.title}
                   className="relative"
-                  whileHover={{ scale: 1.05 }}
-                  transition={{ duration: 0.2 }}
                 >
                   <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-primary-500 text-white">
                     {feature.icon}
@@ -95,7 +86,7 @@ export const LandingPage: React.FC = () => {
                     <h3 className="text-lg leading-6 font-medium text-gray-900">{feature.title}</h3>
                     <p className="mt-2 text-base text-gray-500">{feature.description}</p>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
           </div>
@@ -122,4 +113,4 @@ export const LandingPage: React.FC = () => {
       </section>
     </div>
   );
-}; 
+};
