@@ -1,91 +1,97 @@
 # Tagflow
 
-A tool to turn raw data into production ML datasets in minutes, not months.
+Tagflow is a text annotation app for preparing machine learning datasets. It uses a React and TypeScript frontend, a FastAPI backend, PostgreSQL, and OpenAI for batch annotation.
 
-Tagflow is an AI-powered document annotation tool built with FastAPI and React, designed to streamline the process of creating high-quality training data for machine learning models.
+## Current workflow
 
-## Project Structure
+- Sign in and browse available projects and their documents.
+- Select text spans and assign labels from the project schema.
+- Save manual annotations.
+- Select multiple documents and request AI annotations with GPT-3.5 Turbo or GPT-4.
 
+The current interface works with text documents. Project creation and document uploads are not available in the UI. Accounts must already exist in the database; there is no supported sign-up or first-user setup flow yet.
+
+## Requirements
+
+- Python 3.9 or later
+- Node.js 16 or later
+- PostgreSQL
+- An OpenAI API key (required by backend settings; used for batch annotation)
+
+The backend expects an initialized Tagflow database. This repository does not yet include a complete fresh-install migration or database seeding flow.
+
+## Run locally
+
+### Backend
+
+Start PostgreSQL, then create `backend/.env` with your connection details and keys:
+
+```dotenv
+POSTGRES_SERVER=localhost
+POSTGRES_PORT=5432
+POSTGRES_USER=tagflow
+POSTGRES_PASSWORD=change-this-password
+POSTGRES_DB=tagflow
+OPENAI_API_KEY=your-openai-api-key
+SECRET_KEY=replace-with-a-stable-random-secret
 ```
-annotation_tool/
-├── backend/           # FastAPI backend
-│   ├── api/           # REST API endpoints and routing
-│   ├── core/          # Core configurations, settings, and utilities
-│   ├── models/        # Database models and schema definitions
-│   └── services/      # Business logic and application services
-└── front/             # React frontend application
-    └── src/           # Source files for UI components and state management
-```
 
-## Setup Instructions
+Keep `SECRET_KEY` stable between restarts so existing login tokens remain valid. The account, project, and document records must already be present in the database.
 
-### Backend Setup
+Install and start the backend:
 
 ```bash
-# Navigate to the backend directory
 cd backend
-
-# Install required dependencies
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-
-# Start the development server
 uvicorn main:app --reload --port 8000
 ```
 
-### Frontend Setup
+The API is available at `http://localhost:8000`; interactive API documentation is at `http://localhost:8000/docs`.
+
+### Frontend
+
+In another terminal:
 
 ```bash
-# Navigate to the frontend directory
 cd front
-
-# Install Node.js dependencies
-npm install
-
-# Start the development server
+npm ci
 npm run dev
 ```
 
-## Key Features
+Open `http://localhost:3000`. To use a different backend, set `REACT_APP_API_URL` in `front/.env`; the default is `http://localhost:8000`.
 
-- **User Authentication**: Secure login and user management system
-- **Project Management**: Create, organize, and manage annotation projects
-- **Document Annotation**: Intuitive interface for annotating various document types
-- **AI-powered Suggestions**: Leverage OpenAI GPT to accelerate annotation with smart suggestions
-- **Verification Workflow**: Quality assurance process to verify annotations for accuracy
+Build the frontend for deployment with:
 
-## Tech Stack
+```bash
+npm run build
+```
 
-### Backend
-- **FastAPI**: High-performance Python web framework
-- **SQLAlchemy**: SQL toolkit and ORM
-- **PostgreSQL**: Relational database for persistent storage
+## API routes used by the app
 
-### Frontend
-- **React**: JavaScript library for building user interfaces
-- **TypeScript**: Static typing for improved code quality
-- **Axios**: HTTP client for API requests
+- `POST /api/v1/auth/token` — sign in
+- `GET /api/projects` and `GET /api/projects/{project_id}` — list and load projects
+- `GET /api/projects/{project_id}/documents` — list project documents
+- `GET /api/documents/{document_id}` — load a document
+- `GET` and `PUT /api/documents/{document_id}/annotations` — read and save manual annotations
+- `POST /api/annotations/batch/{project_id}` — annotate selected documents with AI
 
-### Authentication
-- **JWT**: JSON Web Tokens for secure authentication
+## Project structure
 
-### AI Integration
-- **OpenAI GPT**: Natural language processing for annotation suggestions
+```text
+backend/   FastAPI app, database models, and annotation services
+front/     React and TypeScript app
+```
 
+## Contributing
 
-### Contributing
-Contributions are welcome. If you'd like to contribute to TagFlow, please follow these steps:
+Open an issue to discuss a larger change, then submit a pull request with a focused description and the checks you ran.
 
-1. Fork the repository.
+## License
 
-2. Create a new branch for your feature or bugfix.
+MIT. See [LICENSE](LICENSE).
 
-3. Commit your changes.
+## Contact
 
-4. Submit a pull request.
-
-### License
-This project is licensed under the [MIT License](LICENSE).
-
-### Contact
-For questions or feedback, please reach out to:  benhandy9@gmail.com.
-
+For questions or feedback, contact benhandy9@gmail.com.
