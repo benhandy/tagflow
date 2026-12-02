@@ -34,7 +34,7 @@ flowchart LR
 ## Requirements
 
 - Python 3.9 or later
-- Node.js 16 or later
+- Node.js 20.19+ or 22.12+
 - PostgreSQL
 - An OpenAI API key (required by backend settings; used for batch annotation)
 
@@ -80,13 +80,17 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. To use a different backend, set `REACT_APP_API_URL` in `front/.env`; the default is `http://localhost:8000`.
+For the default local API address, no frontend environment file is needed. To use a different backend, copy `front/.env.example` to `front/.env` and set `VITE_API_URL`. `REACT_APP_API_URL` is also accepted for existing local setups.
+
+Open `http://localhost:3000`.
 
 Build the frontend for deployment with:
 
 ```bash
 npm run build
 ```
+
+The frontend uses Vite, React 18, React Router 7, and Axios 1. Its build checks TypeScript before creating the optimized bundle in `front/dist`.
 
 ## Project structure
 

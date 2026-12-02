@@ -4,7 +4,10 @@ export class ApiClient {
   private api: AxiosInstance;
   
   constructor() {
-    const configuredBaseUrl = process.env.REACT_APP_API_URL || 'http://localhost:8000';
+    const configuredBaseUrl =
+      import.meta.env.VITE_API_URL ||
+      import.meta.env.REACT_APP_API_URL ||
+      'http://localhost:8000';
     const apiOrigin = configuredBaseUrl
       .replace(/\/api\/v1\/?$/, '')
       .replace(/\/$/, '');

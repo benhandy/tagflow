@@ -28,6 +28,7 @@ logs/
 # Node/React
 node_modules/
 /front/build
+/front/dist
 /front/.env
 /front/.env.local
 /front/.env.development.local
