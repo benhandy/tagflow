@@ -2,6 +2,8 @@
 
 The frontend request wrapper is `front/src/services/api.ts`; batch AI requests also pass through `front/src/services/annotation.ts`. Authentication lives in `backend/api/v1/endpoints/auth.py`. The active project, document, and annotation handlers live in `backend/main.py`.
 
+CI compares every active `/api/` route with this document.
+
 ## Routes used by the frontend
 
 | Action | Method and path | Authentication | Implementation |
@@ -30,6 +32,12 @@ Batch AI requests are rate-limited per client IP. The limiter is process-local; 
 | --- | --- | --- | --- |
 | Liveness | `GET /health/live` | No | Confirms the API process is responding. |
 | Readiness | `GET /health/ready` | No | Returns `503` until the database can answer a lightweight query. |
+
+## Other active API routes
+
+| Action | Method and path | Authentication | Implementation |
+| --- | --- | --- | --- |
+| Update document text | `PUT /api/documents/{document_id}` | Bearer token | `backend/main.py` |
 
 ## Cleanup notes
 

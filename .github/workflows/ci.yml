@@ -93,6 +93,8 @@ jobs:
         working-directory: backend
       - run: alembic upgrade head
         working-directory: backend
+      - run: python -m scripts.check_api_route_map
+        working-directory: backend
       - run: >-
           pytest --cov=main --cov=api --cov=core --cov=services --cov=models
           --cov=database --cov-report=term-missing --cov-report=json:coverage.json
