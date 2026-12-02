@@ -146,8 +146,14 @@ jobs:
           test "$ready" -eq 1
           test "$(docker compose --env-file backend/.env exec -T backend id -u)" -ne 0
           test "$(docker compose --env-file backend/.env exec -T frontend id -u)" -ne 0
-          curl --fail --silent http://localhost:3000/ >/dev/null
-          curl --fail --silent http://localhost:3000/login >/dev/null
+          # Nginx may need a moment after container start; retry, but keep failures fatal.
+          for url in http://localhost:3000/ http://localhost:3000/login; do
+            curl --fail --silent --show-error \
+              --retry 8 --retry-all-errors --retry-connrefused \
+              --retry-delay 2 --retry-max-time 25 \
+              --connect-timeout 2 --max-time 10 \
+              "$url" >/dev/null
+          done
           docker compose --env-file backend/.env exec -T backend python -m scripts.seed_db
           docker compose --env-file backend/.env exec -T backend python scripts/compose_smoke.py
       - name: Stop Compose
