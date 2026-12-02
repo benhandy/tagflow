@@ -16,6 +16,15 @@ Follow the fresh install steps in [README.md](README.md). The supported runtimes
 
 `make down` stops the local services and preserves the PostgreSQL data volume. The Makefile has no target that deletes volumes or local data.
 
+## Releases
+
+There are no versioned tags or releases yet. Keep upcoming changes under
+`[Unreleased]` in [CHANGELOG.md](CHANGELOG.md). When preparing a release, move
+those entries under a dated `X.Y.Z` heading, add a fresh `[Unreleased]` section,
+and create an annotated `vX.Y.Z` tag on a merged `main` commit after all required
+checks pass. Publish the matching GitHub Release using that changelog section.
+Do not move or recreate a published tag.
+
 ## Before opening a pull request
 
 Install pre-commit and enable the local secret scan once per clone:
