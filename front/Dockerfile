@@ -1,11 +1,11 @@
-FROM node:16
+FROM node:24-slim
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY . .
 
 EXPOSE 3000
-CMD ["npm", "run", "dev"] 
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
