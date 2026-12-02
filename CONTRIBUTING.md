@@ -6,6 +6,16 @@ Thanks for helping improve Tagflow. Keep changes focused and include a test when
 
 Follow the fresh install steps in [README.md](README.md). The supported runtimes are Python 3.13, Node.js 24, and PostgreSQL 16. Use synthetic content and credentials while developing.
 
+## First 30 minutes
+
+1. **Minutes 0–5:** Install Python 3.13, Node.js 24, Make, and Docker Compose v2. Clone the repository and run `make help` to see the common tasks.
+2. **Minutes 5–12:** Run `make setup`. It creates `backend/.env` from `backend/.env.example` only when no local file exists, then installs the hash-locked Python and npm dependencies. Edit `backend/.env`: set a local database password, generate a `SECRET_KEY` with `python -c 'import secrets; print(secrets.token_urlsafe(32))'`, and set unique `TAGFLOW_SEED_ADMIN_PASSWORD` and `TAGFLOW_SEED_ANNOTATOR_PASSWORD` values. Keep `OPENAI_API_KEY` empty for the initial walkthrough. Never commit `backend/.env`.
+3. **Minutes 12–18:** Run `make up`, then `make seed`. Open <http://localhost:3000> and sign in as `annotator@tagflow.ai` with the annotator password from your local env file. `make up` starts the production-built local Compose stack in the background; use `make logs` to inspect service output.
+4. **Minutes 18–23:** Open the synthetic sample document, select “Avery Lane,” assign the `PERSON` label, and save. Manual annotation does not require an AI key. AI suggestions intentionally return a clear “not configured” response while `OPENAI_API_KEY` is blank.
+5. **Minutes 23–30:** Run `make check` for the frontend and backend gates. `make verify-compose` validates Compose settings and builds the images; GitHub CI also starts the full Compose stack against its isolated services. For live code reload, start `make api-dev` and `make web-dev` in separate terminals after configuring a local PostgreSQL server as described in the README.
+
+`make down` stops the local services and preserves the PostgreSQL data volume. The Makefile has no target that deletes volumes or local data.
+
 ## Before opening a pull request
 
 Install pre-commit and enable the local secret scan once per clone:
@@ -38,10 +48,12 @@ mypy --config-file mypy.ini
 pytest
 ```
 
-The backend mypy gate currently checks the eight modules listed in
+The backend mypy gate currently checks the 12 modules listed in
 `backend/mypy.ini`. The rest of the backend has existing type errors and is
 outside this initial gate; expand the checked file list as those modules are
 made type-clean.
+
+After `make setup`, `make check` runs the frontend and backend checks together. Use `make frontend-check` or `make backend-check` to run one side, and `make route-map-check` for the API documentation check alone. The Compose validation and image build target is `make verify-compose`.
 
 GitHub Actions also reports backend coverage. The initial 20% target is informational only while the test suite grows; falling below it produces a warning, not a failed check.
 
