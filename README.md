@@ -115,6 +115,12 @@ pytest
 
 The database-backed onboarding test is skipped unless `TAGFLOW_RUN_DB_TESTS=1` is set and an isolated PostgreSQL database is available. GitHub Actions starts its own PostgreSQL service and runs it. CI also applies the Alembic migration to an empty database before running the tests.
 
+## Known gaps
+
+- Bundle analysis and performance budgets are intentionally skipped at this stage; the app is small and has no established performance baseline.
+- Browser-based visual and end-to-end tests are deferred until a browser runner is available in CI. The current frontend tests do not replace browser coverage.
+- Docker was unavailable in the maintainer's local environment during this maintenance work, so Compose was not run locally. GitHub Actions builds and starts the full Compose stack, checks readiness, and runs its smoke flow.
+
 ## Project structure
 
 ```text
