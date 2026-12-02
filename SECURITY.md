@@ -10,13 +10,14 @@ Please report security issues privately through [GitHub's private vulnerability 
 - Private vulnerability reporting is enabled.
 - Dependabot vulnerability alerts and security updates are enabled; weekly dependency update pull requests are configured and checked by CI.
 - `main` requires passing `frontend` and `backend` CI checks, with strict up-to-date checks and conversation resolution enabled.
+- The moderate `pytest` alert for GHSA-6w46-j5rx-g56g was fixed by upgrading to the patched release in PR #3.
 - Runtime dependencies are installed from a hashed Python lockfile; frontend installs use the committed npm lockfile.
 - The backend requires a generated signing key and protects data routes with authentication.
 - AI annotation is optional; manual annotations do not need an OpenAI key.
 
 ## Public history status (checked 2026-12-02)
 
-The public branch history was rewritten to remove old environment files, tracked frontend caches, and a seed script that held passwords. A previously exposed commit remains accessible by its hash. GitHub currently shows only the `main` branch, no tags or forks, one merged maintenance pull request, and zero secret-scanning alerts. The maintainer has chosen not to ask GitHub Support to remove the old commit.
+The public branch history was rewritten to remove old environment files, tracked frontend caches, and a seed script that held passwords. A previously exposed commit remains accessible by its hash. GitHub currently shows no tags or forks and zero secret-scanning alerts. The maintenance pull requests are merged into the protected `main` branch; retained topic branches point only to those same post-rewrite commits. The maintainer has chosen not to ask GitHub Support to remove the old commit.
 
 Treat every value that appeared in the old history as burned. History rewriting does not revoke credentials or erase existing clones and caches. The checks completed locally found:
 
