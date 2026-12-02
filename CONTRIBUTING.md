@@ -37,6 +37,8 @@ ruff format --check .
 pytest
 ```
 
+GitHub Actions also reports backend coverage. The initial 20% target is informational only while the test suite grows; falling below it produces a warning, not a failed check.
+
 The integration test needs a fresh, isolated PostgreSQL database. Set its connection variables and `TAGFLOW_RUN_DB_TESTS=1`, apply migrations with `alembic upgrade head`, then run `pytest`. Never point the integration test at a database with useful data.
 
 ## Dependencies

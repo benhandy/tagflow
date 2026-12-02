@@ -91,5 +91,9 @@ jobs:
         working-directory: backend
       - run: alembic upgrade head
         working-directory: backend
-      - run: pytest
+      - run: >-
+          pytest --cov=main --cov=api --cov=core --cov=services --cov=models
+          --cov=database --cov-report=term-missing --cov-report=json:coverage.json
+        working-directory: backend
+      - run: python scripts/check_coverage.py
         working-directory: backend
