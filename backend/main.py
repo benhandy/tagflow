@@ -11,6 +11,7 @@ from uuid import UUID
 import uvicorn
 from typing import List
 from api.v1.api import api_router
+from api.health import router as health_router
 from core.config import settings
 from core.logging import setup_logging, logger
 from core.middleware import error_handler
@@ -53,6 +54,7 @@ async def middleware(request: Request, call_next):
 
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
+app.include_router(health_router, prefix="/health")
 
 
 @app.get("/")
