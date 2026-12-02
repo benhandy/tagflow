@@ -1,6 +1,7 @@
 from fastapi import Request, status
 from fastapi.responses import JSONResponse
 from core.logging import logger, APIException
+from core.errors import error_response
 from typing import Callable
 from time import monotonic
 from uuid import uuid4
@@ -15,18 +16,24 @@ async def error_handler(request: Request, call_next: Callable) -> JSONResponse:
         try:
             response = await call_next(request)
         except APIException as error:
-            response = JSONResponse(
+            is_safe_message = error.internal_code == "ai_not_configured"
+            response = error_response(
+                request,
                 status_code=error.status_code,
-                content={"detail": error.detail, "internal_code": error.internal_code},
+                code=error.internal_code or "api_error",
+                message=(
+                    error.detail
+                    if error.status_code < 500 or is_safe_message
+                    else "Internal server error"
+                ),
             )
         except Exception:
             logger.exception("Unhandled request exception")
-            response = JSONResponse(
+            response = error_response(
+                request,
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-                content={
-                    "detail": "Internal server error",
-                    "internal_code": "INTERNAL_ERROR",
-                },
+                code="internal_error",
+                message="Internal server error",
             )
 
         response.headers["X-Request-ID"] = request_id
