@@ -1,5 +1,6 @@
 import os
 import uuid
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -11,7 +12,9 @@ from main import app
     os.getenv("TAGFLOW_RUN_DB_TESTS") != "1",
     reason="requires the isolated PostgreSQL service configured in CI",
 )
-def test_signup_project_and_manual_annotation_work_without_openai() -> None:
+def test_signup_manual_annotation_and_mocked_ai_work_without_provider_key(
+    monkeypatch,
+) -> None:
     email = f"annotator-{uuid.uuid4().hex}@example.test"
     password = "temporary-test-password"
 
@@ -78,3 +81,39 @@ def test_signup_project_and_manual_annotation_work_without_openai() -> None:
             params={"model": "gpt-3.5-turbo"},
         )
         assert ai_result.status_code == 503
+
+        class FakeCompletions:
+            async def create(self, **_kwargs):
+                return SimpleNamespace(
+                    choices=[
+                        SimpleNamespace(
+                            message=SimpleNamespace(
+                                content=(
+                                    '{"entities":[{"text":"Avery Lane",'
+                                    '"label":"PERSON","start":0,"end":10,'
+                                    '"confidence":0.95}]}'
+                                )
+                            )
+                        )
+                    ]
+                )
+
+        fake_client = SimpleNamespace(
+            chat=SimpleNamespace(completions=FakeCompletions())
+        )
+        monkeypatch.setattr("main.get_openai_client", lambda: fake_client)
+        monkeypatch.setattr(
+            "services.ai_annotation_service.get_openai_client",
+            lambda: fake_client,
+        )
+        mocked_ai_result = client.post(
+            f"/api/annotations/batch/{project_id}",
+            headers=headers,
+            json=[document_id],
+            params={"model": "gpt-3.5-turbo"},
+        )
+        assert mocked_ai_result.status_code == 200
+        assert (
+            mocked_ai_result.json()["annotations"][0]["content"]["entities"][0]["label"]
+            == "PERSON"
+        )
