@@ -70,6 +70,7 @@ async def root():
 @app.post("/api/annotate")
 async def annotate_document(
     request: DocumentRequest,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     try:
@@ -334,6 +335,7 @@ async def batch_annotate_documents(
 async def update_document(
     document_id: str,
     content: str,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     result = await db.execute(
@@ -350,6 +352,7 @@ async def update_document(
 @app.get("/api/projects/{project_id}/stats")
 async def get_project_stats(
     project_id: str,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     # add project statistics logic
@@ -367,6 +370,7 @@ async def test():
 async def upload_documents(
     project_id: str,
     files: List[UploadFile] = File(...),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     try:
@@ -389,6 +393,7 @@ async def upload_documents(
 @app.post("/api/documents/{document_id}/annotate")
 async def annotate_document(
     document_id: str,
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     try:
