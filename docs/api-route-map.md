@@ -16,11 +16,13 @@ The frontend request wrapper is `front/src/services/api.ts`; batch AI requests a
 | Read document | `GET /api/documents/{document_id}` | Bearer token | `backend/main.py` |
 | Read annotations | `GET /api/documents/{document_id}/annotations` | Bearer token | `backend/main.py` |
 | Save manual annotations | `PUT /api/documents/{document_id}/annotations` | Bearer token | `backend/main.py` |
-| Request batch AI suggestions | `POST /api/annotations/batch/{project_id}` | Bearer token and OpenAI key | `backend/main.py` |
+| Request batch AI suggestions | `POST /api/annotations/batch/{project_id}` (1–20 document UUIDs) | Bearer token and OpenAI key | `backend/main.py` |
 
 Manual annotation works without an OpenAI key. The batch AI endpoint returns `503` when no key is configured.
 
 API errors use a consistent `{ "error": { "code", "message", "request_id", "details" } }` envelope. Server errors omit exception text, and validation details omit submitted values.
+
+Batch AI requests are rate-limited per client IP. The limiter is process-local; use shared storage before running multiple API workers. Configure trusted client IP handling before deploying behind a reverse proxy.
 
 ## Operational routes
 

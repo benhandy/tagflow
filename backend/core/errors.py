@@ -3,6 +3,7 @@ from collections.abc import Mapping
 from fastapi import Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from slowapi.errors import RateLimitExceeded
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 
@@ -79,4 +80,15 @@ async def handle_validation_exception(
         code="validation_error",
         message="Request validation failed",
         details=details,
+    )
+
+
+async def handle_rate_limit_exception(
+    request: Request, _error: RateLimitExceeded
+) -> JSONResponse:
+    return error_response(
+        request,
+        status_code=429,
+        code="rate_limited",
+        message="Too many AI requests. Try again later.",
     )
