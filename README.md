@@ -40,6 +40,8 @@ flowchart LR
 
 The backend expects an initialized Tagflow database. The repository includes migration and seed-related code, but does not yet document a complete, verified fresh-install flow. Review the schema, authentication, and seed scripts before using them with non-demo data.
 
+To run the optional seed script, set unique `TAGFLOW_SEED_ADMIN_PASSWORD` and `TAGFLOW_SEED_ANNOTATOR_PASSWORD` values in `backend/.env`; the script has no built-in passwords.
+
 ## Run locally
 
 ### Backend
