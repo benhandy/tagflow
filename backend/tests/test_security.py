@@ -62,23 +62,11 @@ def test_openai_is_optional_until_an_ai_endpoint_is_used(monkeypatch) -> None:
         openai_client.get_openai_client()
 
 
-def test_sensitive_and_data_routes_require_authentication() -> None:
+def test_data_routes_require_authentication_and_legacy_routes_are_removed() -> None:
     with TestClient(app) as client:
         assert client.get("/config").status_code == 404
         assert client.get("/api/projects").status_code == 401
-        assert (
-            client.post(
-                "/api/annotate",
-                json={
-                    "text": "synthetic",
-                    "project_id": "00000000-0000-0000-0000-000000000000",
-                },
-            ).status_code
-            == 401
-        )
-        assert (
-            client.post(
-                "/api/documents/00000000-0000-0000-0000-000000000000/annotate"
-            ).status_code
-            == 401
-        )
+        assert client.post("/api/annotate", json={}).status_code == 404
+        assert client.post("/api/documents/example/annotate").status_code == 404
+        assert client.get("/api/projects/example/stats").status_code == 404
+        assert client.get("/test").status_code == 404

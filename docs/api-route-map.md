@@ -1,0 +1,27 @@
+# API route map
+
+The frontend request wrapper is `front/src/services/api.ts`; batch AI requests also pass through `front/src/services/annotation.ts`. Authentication lives in `backend/api/v1/endpoints/auth.py`. The active project, document, and annotation handlers live in `backend/main.py`.
+
+## Routes used by the frontend
+
+| Action | Method and path | Authentication | Implementation |
+| --- | --- | --- | --- |
+| Sign in | `POST /api/v1/auth/token` | No | `backend/api/v1/endpoints/auth.py` |
+| Create account | `POST /api/v1/auth/signup` | No | `backend/api/v1/endpoints/auth.py` |
+| List projects | `GET /api/projects` | Bearer token | `backend/main.py` |
+| Create project | `POST /api/projects` | Bearer token | `backend/main.py` |
+| Read project | `GET /api/projects/{project_id}` | Bearer token | `backend/main.py` |
+| List project documents | `GET /api/projects/{project_id}/documents` | Bearer token | `backend/main.py` |
+| Upload documents | `POST /api/projects/{project_id}/documents/batch` (multipart `files`) | Bearer token | `backend/main.py` |
+| Read document | `GET /api/documents/{document_id}` | Bearer token | `backend/main.py` |
+| Read annotations | `GET /api/documents/{document_id}/annotations` | Bearer token | `backend/main.py` |
+| Save manual annotations | `PUT /api/documents/{document_id}/annotations` | Bearer token | `backend/main.py` |
+| Request batch AI suggestions | `POST /api/annotations/batch/{project_id}` | Bearer token and OpenAI key | `backend/main.py` |
+
+Manual annotation works without an OpenAI key. The batch AI endpoint returns `503` when no key is configured.
+
+## Cleanup notes
+
+The frontend previously exposed methods for upload and annotation-verification paths that the backend did not implement. Upload now targets the existing batch-upload route; the unused non-existent methods were removed. The backend's unused single-document AI routes and placeholder stats and test routes were removed. Batch AI annotation is the single AI route used by the interface.
+
+There are no duplicate active copies of the project or document handlers. If a future refactor moves those handlers out of `main.py`, update this table and the integration test in the same change.
