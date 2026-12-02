@@ -1,5 +1,5 @@
 from typing import List, Dict, Any, Optional
-import openai
+from openai import AsyncOpenAI
 from models import Document, Project, Annotation
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -8,6 +8,7 @@ from enum import Enum
 import numpy as np
 from datetime import datetime
 from .prompt_templates import PromptManager, AnnotationType
+from services.openai_client import AIConfigurationError, get_openai_client
 
 class AnnotationConfidence(Enum):
     LOW = 0.6
@@ -15,8 +16,11 @@ class AnnotationConfidence(Enum):
     HIGH = 0.9
 
 class AIAnnotationService:
-    def __init__(self, model: str = "gpt-3.5-turbo"):
+    def __init__(
+        self, model: str = "gpt-3.5-turbo", client: AsyncOpenAI | None = None
+    ):
         self.model = model
+        self.client = client
         self.confidence_threshold = AnnotationConfidence.MEDIUM.value
         self.temperature = 0.3
         self.max_retries = 2
@@ -54,8 +58,9 @@ class AIAnnotationService:
         """Annotate a single document with retry logic and confidence thresholding"""
         try:
             system_prompt = await self.generate_system_prompt(project.schema)
-            
-            response = await openai.ChatCompletion.acreate(
+
+            client = self.client or get_openai_client()
+            response = await client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
@@ -65,8 +70,10 @@ class AIAnnotationService:
                 max_tokens=1000
             )
 
-            result = self._parse_ai_response(response.choices[0].message.content)
-            
+            result = self._parse_ai_response(
+                response.choices[0].message.content or "{}"
+            )
+
             # Apply confidence thresholding
             if self._check_confidence_threshold(result):
                 # Store the successful prompt for future reference
@@ -79,6 +86,10 @@ class AIAnnotationService:
             else:
                 return self._create_low_confidence_result()
 
+        except AIConfigurationError as error:
+            raise AIAnnotationError(str(error)) from error
+        except AIAnnotationError:
+            raise
         except Exception as e:
             if retry_count < self.max_retries:
                 return await self.annotate_document(document, project, db, retry_count + 1)
@@ -89,14 +100,14 @@ class AIAnnotationService:
         try:
             if isinstance(content, str):
                 content = json.loads(content)
-            
+
             # Normalize confidence scores
             if 'label' in content:
                 content['confidence'] = float(content['confidence'])
             elif 'entities' in content:
                 for entity in content['entities']:
                     entity['confidence'] = float(entity['confidence'])
-            
+
             return content
         except json.JSONDecodeError:
             raise AIAnnotationError("Invalid JSON response from AI")
@@ -201,15 +212,15 @@ class AIAnnotationService:
         for threshold in thresholds:
             predictions = confidence_matrix[:, 0] >= threshold
             true_labels = confidence_matrix[:, 1] > 0.5
-            
+
             tp = np.sum((predictions == 1) & (true_labels == 1))
             fp = np.sum((predictions == 1) & (true_labels == 0))
             fn = np.sum((predictions == 0) & (true_labels == 1))
-            
+
             precision = tp / (tp + fp) if (tp + fp) > 0 else 0
             recall = tp / (tp + fn) if (tp + fn) > 0 else 0
             f1 = 2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0
-            
+
             if f1 > best_f1:
                 best_f1 = f1
                 best_threshold = threshold
@@ -217,4 +228,4 @@ class AIAnnotationService:
         return best_threshold
 
 class AIAnnotationError(Exception):
-    pass 
+    pass

@@ -1,22 +1,26 @@
 from typing import List, Dict, Any
-import openai
+from openai import AsyncOpenAI
 from models import Document, Project
 import asyncio
 from enum import Enum
+from services.openai_client import get_openai_client
 
 class ModelType(Enum):
     GPT35 = "gpt-3.5-turbo"
     GPT4 = "gpt-4"
 
 class AIService:
-    def __init__(self, model: ModelType = ModelType.GPT35):
+    def __init__(
+        self, model: ModelType = ModelType.GPT35, client: AsyncOpenAI | None = None
+    ):
         self.model = model.value
-        
+        self.client = client
+
     async def generate_prompt(self, project_schema: Dict[str, Any], content: str) -> str:
         """Generate a context-aware prompt based on project schema"""
         schema_type = project_schema.get('type', 'classification')
         labels = project_schema.get('labels', [])
-        
+
         prompts = {
             'classification': f"""
                 Task: Classify the following text into one of these categories: {', '.join(labels)}
@@ -29,15 +33,16 @@ class AIService:
                 Provide your response in JSON format with 'entities' as a list of {{'text': '', 'label': '', 'start': 0, 'end': 0}} objects.
             """
         }
-        
+
         return prompts.get(schema_type, prompts['classification'])
 
     async def annotate_document(self, document: Document, project: Project) -> Dict[str, Any]:
         """Annotate a single document using AI"""
         prompt = await self.generate_prompt(project.schema, document.content)
-        
+
         try:
-            response = await openai.ChatCompletion.acreate(
+            client = self.client or get_openai_client()
+            response = await client.chat.completions.create(
                 model=self.model,
                 messages=[
                     {"role": "system", "content": "You are an expert annotator. Provide annotations in the specified JSON format."},
@@ -45,11 +50,11 @@ class AIService:
                 ],
                 temperature=0.3
             )
-            
+
             return {
-                'content': response.choices[0].message.content,
+                'content': response.choices[0].message.content or "",
                 'model_version': self.model,
-                'confidence_score': response.choices[0].message.get('confidence', 0.8)
+                'confidence_score': 0.8,
             }
         except Exception as e:
             raise AIAnnotationError(f"Failed to annotate document: {str(e)}")
@@ -65,4 +70,4 @@ class AIService:
         return results
 
 class AIAnnotationError(Exception):
-    pass 
+    pass

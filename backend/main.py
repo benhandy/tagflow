@@ -2,9 +2,6 @@ from fastapi import FastAPI, HTTPException, Depends, Body, UploadFile, File, Req
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
 from pydantic import BaseModel
-from dotenv import load_dotenv
-import os
-import openai
 from database import get_db
 from models import User, Project, Document, Annotation
 from sqlalchemy import delete, select
@@ -18,9 +15,11 @@ from core.logging import setup_logging, logger
 from core.middleware import error_handler
 from services.ai_annotation_service import AIAnnotationService, AIAnnotationError
 from core.deps import get_current_user
-
-load_dotenv()
-openai.api_key = os.getenv("OPENAI_API_KEY")
+from services.openai_client import (
+    AIConfigurationError,
+    close_openai_client,
+    get_openai_client,
+)
 
 # setup logging
 setup_logging()
@@ -56,6 +55,7 @@ async def startup_event():
 
 @app.on_event("shutdown")
 async def shutdown_event():
+    await close_openai_client()
     logger.info("Shutting down TagFlow API")
 
 @app.get("/")
@@ -91,26 +91,30 @@ async def annotate_document(
         await db.flush()
 
         # get annotations from openai
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
+        response = await get_openai_client().chat.completions.create(
+            model=settings.OPENAI_MODEL,
             messages=[
                 {"role": "system", "content": "You are a helpful assistant that analyzes text and provides annotations."},
                 {"role": "user", "content": f"Please analyze this text and provide key annotations: {request.text}"}
             ]
         )
         
-        annotations = response.choices[0].message.content.split('\n')
+        annotations = (response.choices[0].message.content or "").split('\n')
         
         # store annotation in db
         annotation = Annotation(
             document_id=document.id,
             content=annotations,
-            model_version="gpt-3.5-turbo"
+            model_version=settings.OPENAI_MODEL
         )
         db.add(annotation)
         await db.flush()
 
         return {"annotations": annotations}
+    except AIConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -294,6 +298,11 @@ async def batch_annotate_documents(
     if not document_ids:
         raise HTTPException(status_code=400, detail="Select at least one document")
 
+    try:
+        get_openai_client()
+    except AIConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
     result = await db.execute(
         select(Document).where(
             Document.project_id == project_id,
@@ -406,8 +415,8 @@ async def annotate_document(
         project = await db.get(Project, doc.project_id)
         
         # generate AI annotation
-        response = openai.ChatCompletion.create(
-            model="gpt-3.5-turbo",
+        response = await get_openai_client().chat.completions.create(
+            model=settings.OPENAI_MODEL,
             messages=[
                 {"role": "system", "content": f"You are an expert at {project.schema['type']} annotation. Available labels: {project.schema['labels']}"},
                 {"role": "user", "content": f"Please analyze this text and provide labels: {doc.content}"}
@@ -421,7 +430,7 @@ async def annotate_document(
         # create annotation
         annotation = Annotation(
             document_id=document_id,
-            content=response.choices[0].message.content,
+            content=response.choices[0].message.content or "",
             confidence_score=confidence_score,
             verified=False
         )
@@ -433,6 +442,10 @@ async def annotate_document(
             "annotation": annotation.content,
             "confidence_score": confidence_score
         }
+    except AIConfigurationError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

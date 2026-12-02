@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     ]
 
     # OpenAI
-    OPENAI_API_KEY: str
+    OPENAI_API_KEY: Optional[SecretStr] = None
     OPENAI_MODEL: str = "gpt-3.5-turbo"
     
     # Redis (for caching)

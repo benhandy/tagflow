@@ -33,10 +33,10 @@ flowchart LR
 
 ## Requirements
 
-- Python 3.9 or later
-- Node.js 20.19+ or 22.12+
+- Python 3.13
+- Node.js 24 (see `front/.nvmrc`)
 - PostgreSQL
-- An OpenAI API key (required by backend settings; used for batch annotation)
+- An OpenAI API key only when using AI annotation; manual annotation works without it
 
 The backend expects an initialized Tagflow database. The repository includes migration and seed-related code, but does not yet document a complete, verified fresh-install flow. Review the schema, authentication, and seed scripts before using them with non-demo data.
 

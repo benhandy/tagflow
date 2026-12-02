@@ -1,7 +1,7 @@
 import requests
 import sys
 
-def test_backend_connection():
+def check_backend_connection():
     try:
         response = requests.get("http://localhost:8001/test")
         print("✅ Backend is running!")
@@ -14,5 +14,5 @@ def test_backend_connection():
 
 if __name__ == "__main__":
     print("Testing backend connection...")
-    if not test_backend_connection():
-        sys.exit(1) 
+    if not check_backend_connection():
+        sys.exit(1)
