@@ -2,7 +2,9 @@
 
 import asyncio
 import os
+from pathlib import Path
 
+from dotenv import load_dotenv
 from sqlalchemy import select
 
 from core.security import get_password_hash
@@ -88,6 +90,7 @@ async def seed_database() -> None:
 
 
 def main() -> None:
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     asyncio.run(seed_database())
 
 
