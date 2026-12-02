@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from jose import JWTError, jwt
 from pydantic import ValidationError
 
-from core.config import Settings, settings
+from core.config import Settings, load_settings, settings
 from core.security import create_access_token
 from main import app
 from services import openai_client
@@ -27,6 +27,54 @@ def test_secret_key_is_required_and_rejects_placeholders(monkeypatch) -> None:
             SECRET_KEY="replace-with-a-generated-secret-value-long-enough",
             **database_settings,
         )
+    with pytest.raises(ValidationError):
+        Settings(
+            _env_file=None,
+            SECRET_KEY="test-only-signing-key-with-32-characters",
+            **{**database_settings, "POSTGRES_SERVER": "  "},
+        )
+
+
+def test_startup_config_error_lists_missing_variables_without_values(
+    monkeypatch, tmp_path
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    for name in (
+        "SECRET_KEY",
+        "POSTGRES_SERVER",
+        "POSTGRES_USER",
+        "POSTGRES_PASSWORD",
+        "POSTGRES_DB",
+    ):
+        monkeypatch.delenv(name, raising=False)
+
+    with pytest.raises(RuntimeError) as error:
+        load_settings()
+
+    message = str(error.value)
+    assert "Invalid application configuration" in message
+    assert "SECRET_KEY" in message
+    assert "POSTGRES_SERVER" in message
+    assert "POSTGRES_PASSWORD" in message
+    assert "input_value" not in message
+
+
+def test_redis_url_uses_environment_settings(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("REDIS_HOST", "redis.example.test")
+    monkeypatch.setenv("REDIS_PORT", "6381")
+
+    assert load_settings().REDIS_URL == "redis://redis.example.test:6381/0"
+
+
+def test_invalid_port_fails_startup_with_variable_name(monkeypatch, tmp_path) -> None:
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("REDIS_PORT", "0")
+
+    with pytest.raises(RuntimeError) as error:
+        load_settings()
+
+    assert "REDIS_PORT" in str(error.value)
 
 
 def test_tokens_signed_with_an_old_key_are_rejected() -> None:
