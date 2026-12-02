@@ -117,6 +117,7 @@ docs/      Screenshots and project notes
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow and [SECURITY.md](SECURITY.md) for private vulnerability reports and the history-rewrite status.
+The active frontend-to-backend endpoints are listed in [docs/api-route-map.md](docs/api-route-map.md).
 
 ## License
 
