@@ -89,6 +89,8 @@ jobs:
         working-directory: backend
       - run: ruff format --check .
         working-directory: backend
+      - run: mypy --config-file mypy.ini
+        working-directory: backend
       - run: alembic upgrade head
         working-directory: backend
       - run: >-

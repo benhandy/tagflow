@@ -34,8 +34,14 @@ Run the backend checks from `backend/`:
 python -m pip install --require-hashes -r requirements-dev.lock
 ruff check .
 ruff format --check .
+mypy --config-file mypy.ini
 pytest
 ```
+
+The backend mypy gate currently checks the eight modules listed in
+`backend/mypy.ini`. The rest of the backend has existing type errors and is
+outside this initial gate; expand the checked file list as those modules are
+made type-clean.
 
 GitHub Actions also reports backend coverage. The initial 20% target is informational only while the test suite grows; falling below it produces a warning, not a failed check.
 
