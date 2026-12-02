@@ -1,7 +1,6 @@
 from typing import Optional, Dict, Any
 from pydantic_settings import BaseSettings
-from pydantic import PostgresDsn, validator
-import secrets
+from pydantic import PostgresDsn, SecretStr, validator
 from functools import lru_cache
 
 class Settings(BaseSettings):
@@ -11,8 +10,15 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     
     # Security
-    SECRET_KEY: str = secrets.token_urlsafe(32)
+    SECRET_KEY: SecretStr
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8  # 8 days
+
+    @validator("SECRET_KEY")
+    def validate_secret_key(cls, value: SecretStr) -> SecretStr:
+        secret = value.get_secret_value()
+        if len(secret) < 32 or secret.lower().startswith(("replace-", "change-")):
+            raise ValueError("SECRET_KEY must be generated and at least 32 characters")
+        return value
     
     # Database
     POSTGRES_SERVER: str
@@ -67,4 +73,4 @@ def get_settings() -> Settings:
     return Settings()
 
 # Export settings instance
-settings = get_settings() 
+settings = get_settings()

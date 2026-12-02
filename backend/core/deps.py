@@ -19,7 +19,9 @@ async def get_current_user(
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:
-        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=["HS256"])
+        payload = jwt.decode(
+            token, settings.SECRET_KEY.get_secret_value(), algorithms=["HS256"]
+        )
         email: str = payload.get("sub")
         if email is None:
             raise credentials_exception
@@ -30,4 +32,4 @@ async def get_current_user(
     user = await auth_service.get_user_by_email(email=email)
     if user is None:
         raise credentials_exception
-    return user 
+    return user

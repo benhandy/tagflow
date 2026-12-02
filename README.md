@@ -55,10 +55,10 @@ POSTGRES_USER=tagflow
 POSTGRES_PASSWORD=change-this-password
 POSTGRES_DB=tagflow
 OPENAI_API_KEY=your-openai-api-key
-SECRET_KEY=replace-with-a-stable-random-secret
+SECRET_KEY=
 ```
 
-Keep `SECRET_KEY` stable between restarts so existing login tokens remain valid. An account must already exist in the database, along with any projects and documents you want to review.
+Generate `SECRET_KEY` with `python -c 'import secrets; print(secrets.token_urlsafe(32))'` and keep it stable between restarts. The backend refuses to start without a generated secret. An account must already exist in the database, along with any projects and documents you want to review.
 
 Install and start the backend:
 
