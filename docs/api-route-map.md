@@ -20,6 +20,13 @@ The frontend request wrapper is `front/src/services/api.ts`; batch AI requests a
 
 Manual annotation works without an OpenAI key. The batch AI endpoint returns `503` when no key is configured.
 
+## Operational routes
+
+| Purpose | Method and path | Authentication | Behavior |
+| --- | --- | --- | --- |
+| Liveness | `GET /health/live` | No | Confirms the API process is responding. |
+| Readiness | `GET /health/ready` | No | Returns `503` until the database can answer a lightweight query. |
+
 ## Cleanup notes
 
 The frontend previously exposed methods for upload and annotation-verification paths that the backend did not implement. Upload now targets the existing batch-upload route; the unused non-existent methods were removed. The backend's unused single-document AI routes and placeholder stats and test routes were removed. Batch AI annotation is the single AI route used by the interface.
