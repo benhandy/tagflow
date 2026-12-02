@@ -12,7 +12,9 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [isAuthenticated, setIsAuthenticated] = useState(() => Boolean(localStorage.getItem('token')));
+  const [isAuthenticated, setIsAuthenticated] = useState(() =>
+    Boolean(localStorage.getItem('token')),
+  );
   const [user, setUser] = useState<{ email: string } | null>(null);
 
   const login = async (email: string, password: string) => {
@@ -22,7 +24,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const signup = async (userData: any) => {
-    const response = await apiClient.signup(userData);
+    await apiClient.signup(userData);
     setIsAuthenticated(true);
     // TODO: Set user profile
   };
@@ -34,7 +36,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, login, signup, logout }}>
+    <AuthContext.Provider
+      value={{ isAuthenticated, user, login, signup, logout }}
+    >
       {children}
     </AuthContext.Provider>
   );

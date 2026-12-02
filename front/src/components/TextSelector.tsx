@@ -28,9 +28,11 @@ const getTextOffset = (root: HTMLElement, node: Node, offset: number) => {
 export const TextSelector: React.FC<TextSelectorProps> = ({
   content,
   onSelection,
-  highlights = []
+  highlights = [],
 }) => {
-  const [currentSelection, setCurrentSelection] = useState<Selection | null>(null);
+  const [currentSelection, setCurrentSelection] = useState<Selection | null>(
+    null,
+  );
   const contentRef = useRef<HTMLDivElement>(null);
 
   const handleSelection = useCallback(() => {
@@ -43,7 +45,10 @@ export const TextSelector: React.FC<TextSelectorProps> = ({
     }
 
     const range = selection.getRangeAt(0);
-    if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) {
+    if (
+      !root.contains(range.startContainer) ||
+      !root.contains(range.endContainer)
+    ) {
       setCurrentSelection(null);
       onSelection(null);
       return;
@@ -56,13 +61,13 @@ export const TextSelector: React.FC<TextSelectorProps> = ({
     setCurrentSelection({
       text,
       start,
-      end
+      end,
     });
 
     onSelection({
       text,
       start,
-      end
+      end,
     });
   }, [onSelection]);
 
@@ -75,38 +80,38 @@ export const TextSelector: React.FC<TextSelectorProps> = ({
     let lastIndex = 0;
     const elements: JSX.Element[] = [];
 
-    [...highlights].sort((a, b) => a.start - b.start).forEach((highlight, index) => {
-      // Add text before highlight
-      if (highlight.start > lastIndex) {
+    [...highlights]
+      .sort((a, b) => a.start - b.start)
+      .forEach((highlight, index) => {
+        // Add text before highlight
+        if (highlight.start > lastIndex) {
+          elements.push(
+            <span key={`text-${index}`}>
+              {content.slice(lastIndex, highlight.start)}
+            </span>,
+          );
+        }
+
+        // Add highlighted text
         elements.push(
-          <span key={`text-${index}`}>
-            {content.slice(lastIndex, highlight.start)}
-          </span>
+          <mark
+            key={`highlight-${index}`}
+            className="bg-primary-light rounded px-1 relative group"
+            title={`${highlight.label} (${Math.round(highlight.confidence * 100)}%)`}
+            style={{
+              backgroundColor: `rgba(59, 130, 246, ${highlight.confidence})`,
+            }}
+          >
+            {content.slice(highlight.start, highlight.end)}
+          </mark>,
         );
-      }
 
-      // Add highlighted text
-      elements.push(
-        <mark
-          key={`highlight-${index}`}
-          className="bg-primary-light rounded px-1 relative group"
-          title={`${highlight.label} (${Math.round(highlight.confidence * 100)}%)`}
-          style={{ backgroundColor: `rgba(59, 130, 246, ${highlight.confidence})` }}
-        >
-          {content.slice(highlight.start, highlight.end)}
-        </mark>
-      );
-
-      lastIndex = highlight.end;
-    });
+        lastIndex = highlight.end;
+      });
 
     // Add remaining text
     if (lastIndex < content.length) {
-      elements.push(
-        <span key="text-final">
-          {content.slice(lastIndex)}
-        </span>
-      );
+      elements.push(<span key="text-final">{content.slice(lastIndex)}</span>);
     }
 
     return elements;

@@ -7,10 +7,14 @@ export interface AnnotationRequest {
 
 export const annotationService = {
   async batchAnnotate(projectId: string, request: AnnotationRequest) {
-    return apiClient.batchAnnotate(projectId, request.documentIds, request.model || 'gpt-3.5-turbo');
+    return apiClient.batchAnnotate(
+      projectId,
+      request.documentIds,
+      request.model || 'gpt-3.5-turbo',
+    );
   },
-  
+
   async getAnnotations(documentId: string) {
     return apiClient.getDocumentAnnotations(documentId);
-  }
+  },
 };

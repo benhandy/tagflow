@@ -1,6 +1,5 @@
 import React from 'react';
 import { Button } from '../design-system/components/Button';
-import { Typography } from '../design-system/components/Typography';
 
 interface AnnotationToolbarProps {
   labels: string[];
@@ -11,7 +10,7 @@ interface AnnotationToolbarProps {
 export const AnnotationToolbar: React.FC<AnnotationToolbarProps> = ({
   labels,
   onAnnotate,
-  shortcuts = true
+  shortcuts = true,
 }) => {
   React.useEffect(() => {
     if (!shortcuts) return;
@@ -50,4 +49,4 @@ export const AnnotationToolbar: React.FC<AnnotationToolbarProps> = ({
       ))}
     </div>
   );
-}; 
+};

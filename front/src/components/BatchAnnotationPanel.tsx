@@ -14,12 +14,14 @@ interface BatchAnnotationPanelProps {
 
 export const BatchAnnotationPanel: React.FC<BatchAnnotationPanelProps> = ({
   projectId,
-  onComplete
+  onComplete,
 }) => {
   const { selectedDocuments, clearSelection } = useBatchAnnotation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [model, setModel] = useState<'gpt-3.5-turbo' | 'gpt-4'>('gpt-3.5-turbo');
+  const [model, setModel] = useState<'gpt-3.5-turbo' | 'gpt-4'>(
+    'gpt-3.5-turbo',
+  );
 
   const handleAnnotate = async () => {
     if (selectedDocuments.length === 0) {
@@ -33,11 +35,11 @@ export const BatchAnnotationPanel: React.FC<BatchAnnotationPanelProps> = ({
     try {
       await annotationService.batchAnnotate(projectId, {
         documentIds: selectedDocuments,
-        model
+        model,
       });
       clearSelection();
       onComplete?.();
-    } catch (err) {
+    } catch {
       setError('Failed to annotate documents. Please try again.');
     } finally {
       setLoading(false);
@@ -48,12 +50,12 @@ export const BatchAnnotationPanel: React.FC<BatchAnnotationPanelProps> = ({
     <Card className="p-4 mb-4">
       <div className="space-y-4">
         <Typography variant="h3">Batch Annotation</Typography>
-        
+
         <div className="flex items-center space-x-4">
           <Typography variant="body2">
             Selected: {selectedDocuments.length} documents
           </Typography>
-          
+
           <select
             value={model}
             onChange={(e) => setModel(e.target.value as typeof model)}
@@ -65,8 +67,8 @@ export const BatchAnnotationPanel: React.FC<BatchAnnotationPanelProps> = ({
         </div>
 
         {error && (
-          <Alert 
-            variant="error" 
+          <Alert
+            variant="error"
             message={error}
             onClose={() => setError(null)}
           />
@@ -92,4 +94,4 @@ export const BatchAnnotationPanel: React.FC<BatchAnnotationPanelProps> = ({
       </div>
     </Card>
   );
-}; 
+};

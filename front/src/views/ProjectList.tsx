@@ -20,7 +20,8 @@ export const ProjectList: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    apiClient.getProjects()
+    apiClient
+      .getProjects()
       .then((result) => {
         if (active) setProjects(result);
       })
@@ -31,7 +32,9 @@ export const ProjectList: React.FC = () => {
         if (active) setLoading(false);
       });
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   if (loading) return <LoadingSpinner />;
@@ -39,7 +42,9 @@ export const ProjectList: React.FC = () => {
   return (
     <section className="mx-auto max-w-5xl space-y-6 p-6">
       <Typography variant="h2">Projects</Typography>
-      {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
+      {error && (
+        <Alert variant="error" message={error} onClose={() => setError(null)} />
+      )}
       {!error && projects.length === 0 && (
         <Card className="p-6">
           <Typography variant="body1">No projects found yet.</Typography>
@@ -47,10 +52,16 @@ export const ProjectList: React.FC = () => {
       )}
       <div className="grid gap-4 md:grid-cols-2">
         {projects.map((project) => (
-          <Link key={project.id} to={`/projects/${project.id}`} className="block">
+          <Link
+            key={project.id}
+            to={`/projects/${project.id}`}
+            className="block"
+          >
             <Card className="h-full p-5 transition hover:border-primary-main">
               <Typography variant="h3">{project.name}</Typography>
-              {project.description && <Typography variant="body2">{project.description}</Typography>}
+              {project.description && (
+                <Typography variant="body2">{project.description}</Typography>
+              )}
               <Typography variant="caption">
                 {project.schema?.type || 'Annotation project'}
               </Typography>

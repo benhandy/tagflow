@@ -10,4 +10,4 @@ export interface Annotation {
 export interface BatchAnnotationResult {
   message: string;
   annotations: Annotation[];
-} 
+}

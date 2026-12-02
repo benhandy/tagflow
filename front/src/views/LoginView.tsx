@@ -30,7 +30,9 @@ export const LoginView: React.FC = () => {
       const state = location.state as LoginLocationState | null;
       navigate(state?.from?.pathname || '/projects', { replace: true });
     } catch {
-      setError('Sign-in failed. Check your email and password, then try again.');
+      setError(
+        'Sign-in failed. Check your email and password, then try again.',
+      );
     } finally {
       setLoading(false);
     }
@@ -41,9 +43,17 @@ export const LoginView: React.FC = () => {
       <Card className="w-full max-w-md space-y-5 p-8">
         <div>
           <Typography variant="h2">Sign in to Tagflow</Typography>
-          <Typography variant="body2">Open your annotation projects.</Typography>
+          <Typography variant="body2">
+            Open your annotation projects.
+          </Typography>
         </div>
-        {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
+        {error && (
+          <Alert
+            variant="error"
+            message={error}
+            onClose={() => setError(null)}
+          />
+        )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <Input
             label="Email"

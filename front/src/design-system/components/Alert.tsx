@@ -9,11 +9,7 @@ interface AlertProps {
   onClose?: () => void;
 }
 
-export const Alert: React.FC<AlertProps> = ({
-  variant,
-  message,
-  onClose,
-}) => {
+export const Alert: React.FC<AlertProps> = ({ variant, message, onClose }) => {
   const { colors } = useTheme();
 
   const getVariantColors = (variant: AlertVariant) => {
@@ -71,4 +67,4 @@ export const Alert: React.FC<AlertProps> = ({
       )}
     </div>
   );
-}; 
+};

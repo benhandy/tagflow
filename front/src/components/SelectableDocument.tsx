@@ -14,7 +14,7 @@ export const SelectableDocument: React.FC<SelectableDocumentProps> = ({
   id,
   content,
   status,
-  onClick
+  onClick,
 }) => {
   const { isSelected, addDocument, removeDocument } = useBatchAnnotation();
   const selected = isSelected(id);
@@ -49,7 +49,8 @@ export const SelectableDocument: React.FC<SelectableDocumentProps> = ({
           aria-label="Open document for annotation"
         >
           <Typography variant="body1" className="mb-2">
-            {content.substring(0, 100)}{content.length > 100 ? '…' : ''}
+            {content.substring(0, 100)}
+            {content.length > 100 ? '…' : ''}
           </Typography>
           <Typography variant="caption" color="secondary">
             Status: {status}

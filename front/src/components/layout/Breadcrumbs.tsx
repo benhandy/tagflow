@@ -13,14 +13,16 @@ export const Breadcrumbs: React.FC = () => {
           Home
         </Typography>
       </Link>
-      
+
       {paths.map((path, index) => {
         const isLast = index === paths.length - 1;
         const to = `/${paths.slice(0, index + 1).join('/')}`;
-        
+
         return (
           <React.Fragment key={path}>
-            <Typography variant="body2" color="secondary">/</Typography>
+            <Typography variant="body2" color="secondary">
+              /
+            </Typography>
             {isLast ? (
               <Typography variant="body2">{path}</Typography>
             ) : (
@@ -35,4 +37,4 @@ export const Breadcrumbs: React.FC = () => {
       })}
     </div>
   );
-}; 
+};

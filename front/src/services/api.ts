@@ -2,7 +2,7 @@ import axios, { AxiosInstance } from 'axios';
 
 export class ApiClient {
   private api: AxiosInstance;
-  
+
   constructor() {
     const configuredBaseUrl =
       import.meta.env.VITE_API_URL ||
@@ -37,7 +37,7 @@ export class ApiClient {
           window.location.href = '/login';
         }
         return Promise.reject(error);
-      }
+      },
     );
   }
 
@@ -66,11 +66,11 @@ export class ApiClient {
 
   // Project endpoints
   async getProjects() {
-    return this.api.get('/api/projects').then(res => res.data);
+    return this.api.get('/api/projects').then((res) => res.data);
   }
 
   async getProject(projectId: string) {
-    return this.api.get(`/api/projects/${projectId}`).then(res => res.data);
+    return this.api.get(`/api/projects/${projectId}`).then((res) => res.data);
   }
 
   async createProject(projectData: {
@@ -78,47 +78,59 @@ export class ApiClient {
     description?: string;
     schema: any;
   }) {
-    return this.api.post('/api/projects', projectData).then(res => res.data);
+    return this.api.post('/api/projects', projectData).then((res) => res.data);
   }
 
   // Document endpoints
   async getProjectDocuments(projectId: string) {
-    return this.api.get(`/api/projects/${projectId}/documents`).then(res => res.data);
+    return this.api
+      .get(`/api/projects/${projectId}/documents`)
+      .then((res) => res.data);
   }
 
   async getDocument(documentId: string) {
-    return this.api.get(`/api/documents/${documentId}`).then(res => res.data);
+    return this.api.get(`/api/documents/${documentId}`).then((res) => res.data);
   }
 
   async uploadDocument(projectId: string, content: string) {
-    return this.api.post(`/api/projects/${projectId}/documents`, { content }).then(res => res.data);
+    return this.api
+      .post(`/api/projects/${projectId}/documents`, { content })
+      .then((res) => res.data);
   }
 
   // Annotation endpoints
   async createAnnotation(documentId: string) {
-    return this.api.post(`/api/documents/${documentId}/annotate`).then(res => res.data);
+    return this.api
+      .post(`/api/documents/${documentId}/annotate`)
+      .then((res) => res.data);
   }
 
   async verifyAnnotation(annotationId: string, isApproved: boolean) {
-    return this.api.put(`/api/annotations/${annotationId}/verify`, {
-      is_approved: isApproved,
-    }).then(res => res.data);
+    return this.api
+      .put(`/api/annotations/${annotationId}/verify`, {
+        is_approved: isApproved,
+      })
+      .then((res) => res.data);
   }
 
   async getDocumentAnnotations(documentId: string) {
-    return this.api.get(`/api/documents/${documentId}/annotations`).then(res => res.data);
+    return this.api
+      .get(`/api/documents/${documentId}/annotations`)
+      .then((res) => res.data);
   }
 
   async saveDocumentAnnotations(documentId: string, annotations: unknown[]) {
     return this.api
       .put(`/api/documents/${documentId}/annotations`, annotations)
-      .then(res => res.data);
+      .then((res) => res.data);
   }
 
   async batchAnnotate(projectId: string, documentIds: string[], model: string) {
     return this.api
-      .post(`/api/annotations/batch/${projectId}`, documentIds, { params: { model } })
-      .then(res => res.data);
+      .post(`/api/annotations/batch/${projectId}`, documentIds, {
+        params: { model },
+      })
+      .then((res) => res.data);
   }
 }
 

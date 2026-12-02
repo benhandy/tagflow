@@ -15,7 +15,9 @@ export function LoginForm() {
     try {
       await login(email, password);
     } catch {
-      setError('Sign-in failed. Check your email and password, then try again.');
+      setError(
+        'Sign-in failed. Check your email and password, then try again.',
+      );
     } finally {
       setLoading(false);
     }
@@ -24,7 +26,10 @@ export function LoginForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
       <div>
-        <label htmlFor="email" className="block text-sm font-medium text-gray-700">
+        <label
+          htmlFor="email"
+          className="block text-sm font-medium text-gray-700"
+        >
           Email
         </label>
         <input
@@ -36,7 +41,10 @@ export function LoginForm() {
         />
       </div>
       <div>
-        <label htmlFor="password" className="block text-sm font-medium text-gray-700">
+        <label
+          htmlFor="password"
+          className="block text-sm font-medium text-gray-700"
+        >
           Password
         </label>
         <input
@@ -47,11 +55,7 @@ export function LoginForm() {
           className="mt-1 block w-full rounded-md border-gray-300 shadow-sm"
         />
       </div>
-      {error && (
-        <div className="text-red-600 text-sm">
-          {error}
-        </div>
-      )}
+      {error && <div className="text-red-600 text-sm">{error}</div>}
       <button
         type="submit"
         disabled={loading}

@@ -23,16 +23,14 @@ export const Text: React.FC<TextProps> = ({
   };
 
   const classes = [
-    color === 'primary' ? 'text-neutral-text-primary' : 'text-neutral-text-secondary',
+    color === 'primary'
+      ? 'text-neutral-text-primary'
+      : 'text-neutral-text-secondary',
     variantStyles[variant],
     className,
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 
-  return (
-    <span
-      className={classes}
-    >
-      {children}
-    </span>
-  );
+  return <span className={classes}>{children}</span>;
 };

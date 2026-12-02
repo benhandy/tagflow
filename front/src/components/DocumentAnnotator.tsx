@@ -29,7 +29,7 @@ interface DocumentAnnotatorProps {
 export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
   document,
   projectSchema,
-  onSave
+  onSave,
 }) => {
   const [selection, setSelection] = useState<any>(null);
   const [annotations, setAnnotations] = useState(document.annotations || []);
@@ -44,7 +44,7 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
       label,
       confidence: 1, // Manual annotations get 100% confidence
       start: selection.start,
-      end: selection.end
+      end: selection.end,
     };
 
     setAnnotations([...annotations, newAnnotation]);
@@ -56,7 +56,7 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
     setError(null);
     try {
       await onSave(annotations);
-    } catch (err) {
+    } catch {
       setError('Failed to save annotations');
     } finally {
       setLoading(false);
@@ -67,21 +67,13 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
     <Card className="p-6 space-y-6">
       <div className="flex justify-between items-center">
         <Typography variant="h3">Document Annotation</Typography>
-        <Button
-          variant="primary"
-          onClick={handleSave}
-          disabled={loading}
-        >
+        <Button variant="primary" onClick={handleSave} disabled={loading}>
           {loading ? <LoadingSpinner size="small" /> : 'Save Annotations'}
         </Button>
       </div>
 
       {error && (
-        <Alert
-          variant="error"
-          message={error}
-          onClose={() => setError(null)}
-        />
+        <Alert variant="error" message={error} onClose={() => setError(null)} />
       )}
 
       <AnnotationToolbar
@@ -109,9 +101,7 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
                 <Typography variant="body2" className="font-medium">
                   {ann.label}
                 </Typography>
-                <Typography variant="caption">
-                  "{ann.text}"
-                </Typography>
+                <Typography variant="caption">"{ann.text}"</Typography>
               </div>
               <Typography variant="caption">
                 {Math.round(ann.confidence * 100)}% confident

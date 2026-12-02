@@ -27,7 +27,7 @@ export const ProjectView: React.FC = () => {
   const navigate = useNavigate();
   const [project, setProject] = useState<Project | null>(null);
   const [documents, setDocuments] = useState<Document[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadProject = useCallback(async () => {
@@ -36,38 +36,43 @@ export const ProjectView: React.FC = () => {
       apiClient.getProjectDocuments(projectId),
     ]);
     setProject(projectResult);
-    setDocuments(documentResults.map((document: any) => ({
-      id: String(document.id),
-      content: document.content || '',
-      status: document.metadata?.status || document.status || 'pending',
-    })));
+    setDocuments(
+      documentResults.map((document: any) => ({
+        id: String(document.id),
+        content: document.content || '',
+        status: document.metadata?.status || document.status || 'pending',
+      })),
+    );
   }, [projectId]);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
     Promise.all([
       apiClient.getProject(projectId),
       apiClient.getProjectDocuments(projectId),
     ])
       .then(([projectResult, documentResults]) => {
         if (!active) return;
+        setError(null);
         setProject(projectResult);
-        setDocuments(documentResults.map((document: any) => ({
-          id: String(document.id),
-          content: document.content || '',
-          status: document.metadata?.status || document.status || 'pending',
-        })));
+        setDocuments(
+          documentResults.map((document: any) => ({
+            id: String(document.id),
+            content: document.content || '',
+            status: document.metadata?.status || document.status || 'pending',
+          })),
+        );
       })
       .catch(() => {
         if (active) setError('Could not load this project. Please try again.');
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setLoadedProjectId(projectId);
       });
 
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [projectId]);
 
   const refreshProject = async () => {
@@ -79,39 +84,60 @@ export const ProjectView: React.FC = () => {
     }
   };
 
-  if (loading) return <LoadingSpinner />;
+  if (loadedProjectId !== projectId) return <LoadingSpinner />;
 
   return (
     <BatchAnnotationProvider>
       <section className="mx-auto max-w-5xl space-y-6 p-6">
-        <Link to="/projects" className="text-primary-main">← All projects</Link>
-        {error && <Alert variant="error" message={error} onClose={() => setError(null)} />}
+        <Link to="/projects" className="text-primary-main">
+          ← All projects
+        </Link>
+        {error && (
+          <Alert
+            variant="error"
+            message={error}
+            onClose={() => setError(null)}
+          />
+        )}
         {project && (
           <>
             <div>
               <Typography variant="h2">{project.name}</Typography>
-              {project.description && <Typography variant="body2">{project.description}</Typography>}
+              {project.description && (
+                <Typography variant="body2">{project.description}</Typography>
+              )}
               <Typography variant="caption">
                 {project.schema?.type || 'Annotation project'}
               </Typography>
             </div>
 
-            <BatchAnnotationPanel projectId={projectId} onComplete={refreshProject} />
+            <BatchAnnotationPanel
+              projectId={projectId}
+              onComplete={refreshProject}
+            />
 
             {documents.length === 0 ? (
               <Card className="p-6">
-                <Typography variant="body1">This project has no documents yet.</Typography>
+                <Typography variant="body1">
+                  This project has no documents yet.
+                </Typography>
               </Card>
             ) : (
               <section className="space-y-3" aria-label="Project documents">
-                <Typography variant="h3">Documents ({documents.length})</Typography>
+                <Typography variant="h3">
+                  Documents ({documents.length})
+                </Typography>
                 {documents.map((document) => (
                   <SelectableDocument
                     key={document.id}
                     id={document.id}
                     content={document.content}
                     status={document.status}
-                    onClick={() => navigate(`/projects/${projectId}/documents/${document.id}`)}
+                    onClick={() =>
+                      navigate(
+                        `/projects/${projectId}/documents/${document.id}`,
+                      )
+                    }
                   />
                 ))}
               </section>

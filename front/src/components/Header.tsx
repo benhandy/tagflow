@@ -8,7 +8,9 @@ export const Header: React.FC = () => {
         <div className="flex justify-between h-16">
           <div className="flex">
             <Link to="/" className="flex items-center">
-              <span className="text-xl font-bold text-primary-main">TagFlow</span>
+              <span className="text-xl font-bold text-primary-main">
+                TagFlow
+              </span>
             </Link>
           </div>
           <div className="flex items-center">
@@ -23,4 +25,4 @@ export const Header: React.FC = () => {
       </nav>
     </header>
   );
-}; 
+};

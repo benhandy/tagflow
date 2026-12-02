@@ -4,24 +4,27 @@ import { Link } from 'react-router-dom';
 const features = [
   {
     title: 'AI-Powered Annotations',
-    description: 'Leverage advanced AI models to automatically annotate your documents with high accuracy.',
-    icon: '🤖'
+    description:
+      'Leverage advanced AI models to automatically annotate your documents with high accuracy.',
+    icon: '🤖',
   },
   {
     title: 'Batch Processing',
-    description: 'Process multiple documents simultaneously for increased efficiency.',
-    icon: '📚'
+    description:
+      'Process multiple documents simultaneously for increased efficiency.',
+    icon: '📚',
   },
   {
     title: 'Real-time Collaboration',
-    description: 'Work together with your team in real-time on annotation projects.',
-    icon: '👥'
+    description:
+      'Work together with your team in real-time on annotation projects.',
+    icon: '👥',
   },
   {
     title: 'Quality Assurance',
     description: 'Built-in verification workflows ensure annotation quality.',
-    icon: '✅'
-  }
+    icon: '✅',
+  },
 ];
 
 export const LandingPage: React.FC = () => {
@@ -30,16 +33,15 @@ export const LandingPage: React.FC = () => {
       {/* Hero Section */}
       <section className="px-4 py-20 mx-auto max-w-7xl sm:px-6 lg:px-8">
         <div className="text-center">
-          <h1
-            className="text-4xl font-extrabold tracking-tight text-neutral-text-primary sm:text-5xl md:text-6xl"
-          >
+          <h1 className="text-4xl font-extrabold tracking-tight text-neutral-text-primary sm:text-5xl md:text-6xl">
             <span className="block">Streamline Your</span>
-            <span className="block text-primary-main">Data Annotation Workflow</span>
+            <span className="block text-primary-main">
+              Data Annotation Workflow
+            </span>
           </h1>
-          <p
-            className="max-w-md mx-auto mt-3 text-base text-neutral-text-secondary"
-          >
-            TagFlow combines AI-powered automation with intuitive interfaces to make data annotation faster, easier, and more accurate.
+          <p className="max-w-md mx-auto mt-3 text-base text-neutral-text-secondary">
+            TagFlow combines AI-powered automation with intuitive interfaces to
+            make data annotation faster, easier, and more accurate.
           </p>
           <div className="max-w-md mx-auto mt-5 sm:flex sm:justify-center md:mt-8">
             <div className="rounded-md shadow">
@@ -66,7 +68,9 @@ export const LandingPage: React.FC = () => {
       <section className="py-12 bg-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="lg:text-center">
-            <h2 className="text-base text-primary-600 font-semibold tracking-wide uppercase">Features</h2>
+            <h2 className="text-base text-primary-600 font-semibold tracking-wide uppercase">
+              Features
+            </h2>
             <p className="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 sm:text-4xl">
               Everything you need for efficient annotation
             </p>
@@ -75,16 +79,17 @@ export const LandingPage: React.FC = () => {
           <div className="mt-10">
             <div className="space-y-10 md:space-y-0 md:grid md:grid-cols-2 md:gap-x-8 md:gap-y-10">
               {features.map((feature) => (
-                <div
-                  key={feature.title}
-                  className="relative"
-                >
+                <div key={feature.title} className="relative">
                   <div className="absolute flex items-center justify-center h-12 w-12 rounded-md bg-primary-500 text-white">
                     {feature.icon}
                   </div>
                   <div className="ml-16">
-                    <h3 className="text-lg leading-6 font-medium text-gray-900">{feature.title}</h3>
-                    <p className="mt-2 text-base text-gray-500">{feature.description}</p>
+                    <h3 className="text-lg leading-6 font-medium text-gray-900">
+                      {feature.title}
+                    </h3>
+                    <p className="mt-2 text-base text-gray-500">
+                      {feature.description}
+                    </p>
                   </div>
                 </div>
               ))}
@@ -101,7 +106,8 @@ export const LandingPage: React.FC = () => {
             <span className="block">Start your free trial today.</span>
           </h2>
           <p className="mt-4 text-lg leading-6 text-primary-200">
-            No credit card required. 14-day free trial with all features included.
+            No credit card required. 14-day free trial with all features
+            included.
           </p>
           <Link
             to="/signup"

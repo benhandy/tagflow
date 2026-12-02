@@ -6,12 +6,12 @@ export const ThemeContext = React.createContext({
   // Add more theme properties as needed
 });
 
-export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
+  children,
+}) => {
   return (
-    <ThemeContext.Provider value={{ colors }}>
-      {children}
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={{ colors }}>{children}</ThemeContext.Provider>
   );
 };
 
-export const useTheme = () => React.useContext(ThemeContext); 
+export const useTheme = () => React.useContext(ThemeContext);

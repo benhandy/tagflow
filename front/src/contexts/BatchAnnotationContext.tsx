@@ -8,17 +8,21 @@ interface BatchAnnotationContextType {
   isSelected: (id: string) => boolean;
 }
 
-const BatchAnnotationContext = createContext<BatchAnnotationContextType | undefined>(undefined);
+const BatchAnnotationContext = createContext<
+  BatchAnnotationContextType | undefined
+>(undefined);
 
-export const BatchAnnotationProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+export const BatchAnnotationProvider: React.FC<{
+  children: React.ReactNode;
+}> = ({ children }) => {
   const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
 
   const addDocument = (id: string) => {
-    setSelectedDocuments(prev => prev.includes(id) ? prev : [...prev, id]);
+    setSelectedDocuments((prev) => (prev.includes(id) ? prev : [...prev, id]));
   };
 
   const removeDocument = (id: string) => {
-    setSelectedDocuments(prev => prev.filter(docId => docId !== id));
+    setSelectedDocuments((prev) => prev.filter((docId) => docId !== id));
   };
 
   const clearSelection = () => {
@@ -28,13 +32,15 @@ export const BatchAnnotationProvider: React.FC<{ children: React.ReactNode }> = 
   const isSelected = (id: string) => selectedDocuments.includes(id);
 
   return (
-    <BatchAnnotationContext.Provider value={{
-      selectedDocuments,
-      addDocument,
-      removeDocument,
-      clearSelection,
-      isSelected
-    }}>
+    <BatchAnnotationContext.Provider
+      value={{
+        selectedDocuments,
+        addDocument,
+        removeDocument,
+        clearSelection,
+        isSelected,
+      }}
+    >
       {children}
     </BatchAnnotationContext.Provider>
   );
@@ -43,7 +49,9 @@ export const BatchAnnotationProvider: React.FC<{ children: React.ReactNode }> = 
 export const useBatchAnnotation = () => {
   const context = useContext(BatchAnnotationContext);
   if (!context) {
-    throw new Error('useBatchAnnotation must be used within a BatchAnnotationProvider');
+    throw new Error(
+      'useBatchAnnotation must be used within a BatchAnnotationProvider',
+    );
   }
   return context;
 };

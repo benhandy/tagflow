@@ -35,13 +35,14 @@ export const DocumentAnnotationView: React.FC = () => {
   const [document, setDocument] = useState<DocumentRecord | null>(null);
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [annotations, setAnnotations] = useState<SpanAnnotation[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [error, setError] = useState<{ key: string; message: string } | null>(
+    null,
+  );
+  const requestKey = `${projectId}:${documentId}`;
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError(null);
     Promise.all([
       apiClient.getDocument(documentId),
       apiClient.getProject(projectId),
@@ -49,22 +50,33 @@ export const DocumentAnnotationView: React.FC = () => {
     ])
       .then(([documentResult, projectResult, annotationResults]) => {
         if (!active) return;
+        setError(null);
         setDocument(documentResult);
         setProject(projectResult);
         const rows = annotationResults as AnnotationRecord[];
-        setAnnotations(rows.flatMap((row) =>
-          Array.isArray(row.content) ? row.content as SpanAnnotation[] : []
-        ));
+        setAnnotations(
+          rows.flatMap((row) =>
+            Array.isArray(row.content) ? (row.content as SpanAnnotation[]) : [],
+          ),
+        );
       })
       .catch(() => {
-        if (active) setError('Could not load this document. Please return to the project and try again.');
+        if (active) {
+          setError({
+            key: requestKey,
+            message:
+              'Could not load this document. Please return to the project and try again.',
+          });
+        }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setLoadedKey(requestKey);
       });
 
-    return () => { active = false; };
-  }, [documentId, projectId]);
+    return () => {
+      active = false;
+    };
+  }, [documentId, projectId, requestKey]);
 
   const saveAnnotations = async (updatedAnnotations: SpanAnnotation[]) => {
     await apiClient.saveDocumentAnnotations(documentId, updatedAnnotations);
@@ -72,12 +84,15 @@ export const DocumentAnnotationView: React.FC = () => {
     navigate(`/projects/${projectId}`);
   };
 
-  if (loading) return <LoadingSpinner />;
-  if (error || !document || !project) {
+  if (loadedKey !== requestKey) return <LoadingSpinner />;
+  const visibleError = error?.key === requestKey ? error.message : null;
+  if (visibleError || !document || !project) {
     return (
       <section className="mx-auto max-w-5xl space-y-4 p-6">
-        {error && <Alert variant="error" message={error} />}
-        <Link to={`/projects/${projectId}`} className="text-primary-main">← Back to project</Link>
+        {visibleError && <Alert variant="error" message={visibleError} />}
+        <Link to={`/projects/${projectId}`} className="text-primary-main">
+          ← Back to project
+        </Link>
       </section>
     );
   }
@@ -85,10 +100,15 @@ export const DocumentAnnotationView: React.FC = () => {
   const schema = project.schema || {};
   return (
     <section className="mx-auto max-w-5xl space-y-4 p-6">
-      <Link to={`/projects/${projectId}`} className="text-primary-main">← Back to project</Link>
+      <Link to={`/projects/${projectId}`} className="text-primary-main">
+        ← Back to project
+      </Link>
       <DocumentAnnotator
         document={{ ...document, annotations }}
-        projectSchema={{ labels: schema.labels || [], type: schema.type || 'text_classification' }}
+        projectSchema={{
+          labels: schema.labels || [],
+          type: schema.type || 'text_classification',
+        }}
         onSave={saveAnnotations}
       />
     </section>

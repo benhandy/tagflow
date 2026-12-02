@@ -23,7 +23,8 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
     }
   };
 
-  const spinnerColor = color === 'primary' ? colors.primary.main : colors.neutral.text.secondary;
+  const spinnerColor =
+    color === 'primary' ? colors.primary.main : colors.neutral.text.secondary;
 
   return (
     <div
@@ -38,4 +39,4 @@ export const LoadingSpinner: React.FC<LoadingSpinnerProps> = ({
       }}
     />
   );
-}; 
+};

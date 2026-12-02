@@ -8,9 +8,7 @@ interface NavItem {
   icon?: React.ReactNode;
 }
 
-const navItems: NavItem[] = [
-  { label: 'Projects', path: '/projects' },
-];
+const navItems: NavItem[] = [{ label: 'Projects', path: '/projects' }];
 
 export const Sidebar: React.FC = () => {
   return (
@@ -25,9 +23,7 @@ export const Sidebar: React.FC = () => {
               ${isActive ? 'bg-primary-light text-primary-main' : 'text-neutral-text-secondary hover:bg-neutral-background'}
             `}
           >
-            <Typography variant="body2">
-              {item.label}
-            </Typography>
+            <Typography variant="body2">{item.label}</Typography>
           </NavLink>
         ))}
       </nav>

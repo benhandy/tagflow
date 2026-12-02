@@ -1,13 +1,7 @@
 import React from 'react';
 import { useTheme } from '../ThemeProvider';
 
-type TypographyVariant = 
-  | 'h1' 
-  | 'h2' 
-  | 'h3' 
-  | 'body1' 
-  | 'body2' 
-  | 'caption';
+type TypographyVariant = 'h1' | 'h2' | 'h3' | 'body1' | 'body2' | 'caption';
 
 interface TypographyProps {
   variant?: TypographyVariant;
@@ -25,17 +19,18 @@ export const Typography: React.FC<TypographyProps> = ({
   const { colors } = useTheme();
 
   const styles: React.CSSProperties = {
-    color: color === 'primary' ? colors.neutral.text.primary : colors.neutral.text.secondary,
+    color:
+      color === 'primary'
+        ? colors.neutral.text.primary
+        : colors.neutral.text.secondary,
     margin: 0,
     ...getVariantStyles(variant),
   };
 
-  const Component = getComponent(variant);
-
-  return (
-    <Component style={styles} className={className}>
-      {children}
-    </Component>
+  return React.createElement(
+    getComponent(variant),
+    { style: styles, className },
+    children,
   );
 };
 
@@ -58,7 +53,9 @@ const getVariantStyles = (variant: TypographyVariant): React.CSSProperties => {
   }
 };
 
-const getComponent = (variant: TypographyVariant): keyof JSX.IntrinsicElements => {
+const getComponent = (
+  variant: TypographyVariant,
+): keyof JSX.IntrinsicElements => {
   switch (variant) {
     case 'h1':
       return 'h1';
@@ -69,4 +66,4 @@ const getComponent = (variant: TypographyVariant): keyof JSX.IntrinsicElements =
     default:
       return 'p';
   }
-}; 
+};

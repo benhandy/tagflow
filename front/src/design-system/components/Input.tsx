@@ -47,12 +47,8 @@ export const Input: React.FC<InputProps> = ({
   return (
     <div style={containerStyles}>
       {label && <label style={labelStyles}>{label}</label>}
-      <input
-        style={inputStyles}
-        className={className}
-        {...props}
-      />
+      <input style={inputStyles} className={className} {...props} />
       {error && <span style={errorStyles}>{error}</span>}
     </div>
   );
-}; 
+};
