@@ -15,6 +15,10 @@ Please report security issues privately through [GitHub's private vulnerability 
 - The backend requires a generated signing key and protects data routes with authentication.
 - AI annotation is optional; manual annotations do not need an OpenAI key.
 
+## Compensating controls for old history
+
+Assume every credential that appeared in the reachable old commit is burned. Keep it revoked or rotated; never restore an old value to a template or deployment. Review database, identity, and provider activity wherever those values could have been used. Gitleaks now scans staged commits and pull requests, while secret scanning and push protection remain enabled. These checks reduce future exposure but cannot purge the old commit or prove that no clone exists.
+
 ## Public history status (checked 2026-12-02)
 
 The public branch history was rewritten to remove old environment files, tracked frontend caches, and a seed script that held passwords. A previously exposed commit remains accessible by its hash. GitHub currently shows no tags or forks and zero secret-scanning alerts. The maintenance pull requests are merged into the protected `main` branch; retained topic branches point only to those same post-rewrite commits. The maintainer has chosen not to ask GitHub Support to remove the old commit.

@@ -8,6 +8,15 @@ Follow the fresh install steps in [README.md](README.md). The supported runtimes
 
 ## Before opening a pull request
 
+Install pre-commit and enable the local secret scan once per clone:
+
+```bash
+python -m pip install pre-commit
+pre-commit install
+```
+
+The hook scans staged changes before each commit. GitHub Actions also scans the full pull request history with Gitleaks. These checks complement credential rotation; they cannot remove secrets from old Git history.
+
 Run the frontend checks from `front/`:
 
 ```bash
