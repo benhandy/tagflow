@@ -1,25 +1,41 @@
-from logging.config import fileConfig
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
 from alembic import context
-from models import Base  # Import our SQLAlchemy Base
-from dotenv import load_dotenv
-import os
+from sqlalchemy import engine_from_config, pool
 
-# Load environment variables
-load_dotenv()
+from core.config import settings
+from models import Base
 
-# this is the Alembic Config object
 config = context.config
+config.set_main_option(
+    "sqlalchemy.url", settings.SQLALCHEMY_SYNC_DATABASE_URI.replace("%", "%%")
+)
+target_metadata = Base.metadata
 
-# Set the sqlalchemy url from environment variable
-config.set_main_option("sqlalchemy.url", os.getenv("DATABASE_URL"))
 
-# Interpret the config file for Python logging
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+def run_migrations_offline() -> None:
+    context.configure(
+        url=config.get_main_option("sqlalchemy.url"),
+        target_metadata=target_metadata,
+        literal_binds=True,
+        dialect_opts={"paramstyle": "named"},
+    )
+    with context.begin_transaction():
+        context.run_migrations()
 
-# Set the target metadata for migrations
-target_metadata = Base.metadata  # Use our SQLAlchemy models
 
-# ... rest of the file remains the same ... 
+def run_migrations_online() -> None:
+    connectable = engine_from_config(
+        config.get_section(config.config_ini_section, {}),
+        prefix="sqlalchemy.",
+        poolclass=pool.NullPool,
+    )
+    with connectable.connect() as connection:
+        context.configure(connection=connection, target_metadata=target_metadata)
+        with context.begin_transaction():
+            context.run_migrations()
+    connectable.dispose()
+
+
+if context.is_offline_mode():
+    run_migrations_offline()
+else:
+    run_migrations_online()
