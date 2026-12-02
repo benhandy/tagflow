@@ -142,7 +142,10 @@ jobs:
             sleep 3
           done
           test "$ready" -eq 1
+          test "$(docker compose --env-file backend/.env exec -T backend id -u)" -ne 0
+          test "$(docker compose --env-file backend/.env exec -T frontend id -u)" -ne 0
           curl --fail --silent http://localhost:3000/ >/dev/null
+          curl --fail --silent http://localhost:3000/login >/dev/null
           docker compose --env-file backend/.env exec -T backend python -m scripts.seed_db
           docker compose --env-file backend/.env exec -T backend python scripts/compose_smoke.py
       - name: Stop Compose
