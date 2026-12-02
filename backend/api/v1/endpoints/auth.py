@@ -36,20 +36,20 @@ async def login_for_access_token(
             form_data.username, form_data.password
         )
         if not user:
-            logger.warning(f"Failed login attempt for user: {form_data.username}")
+            logger.bind(event="auth.login.failed").warning("Authentication failed")
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Incorrect email or password",
             )
 
-        logger.info(f"Successful login for user: {form_data.username}")
+        logger.bind(event="auth.login.succeeded").info("Authentication succeeded")
         access_token = create_access_token(data={"sub": user.email})
         return {"access_token": access_token, "token_type": "bearer"}
 
     except HTTPException:
         raise
-    except Exception as e:
-        logger.error(f"Login error: {str(e)}")
+    except Exception:
+        logger.exception("Login processing failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Login failed",

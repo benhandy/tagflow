@@ -44,6 +44,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
 
 
@@ -96,7 +97,7 @@ async def create_project(
             "created_at": new_project.created_at.isoformat(),
         }
     except Exception as e:
-        print(f"Project creation error: {str(e)}")
+        logger.bind(event="project.create.failed").exception("Project creation failed")
         raise HTTPException(status_code=500, detail=str(e))
 
 

@@ -28,6 +28,7 @@ flowchart LR
 - FastAPI and SQLAlchemy provide the API and database layer.
 - Alembic creates and updates the database schema.
 - Dependencies are pinned in the npm lockfile and hashed Python lockfiles.
+- The API writes JSON logs to stdout and includes a server-generated `X-Request-ID` response header.
 
 ## Requirements
 
