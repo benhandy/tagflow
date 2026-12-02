@@ -3,6 +3,7 @@ from pathlib import Path
 from loguru import logger
 from core.config import settings
 
+
 # Configure loguru logger
 def setup_logging() -> None:
     # Remove default logger
@@ -13,7 +14,7 @@ def setup_logging() -> None:
         sys.stdout,
         format="{time:YYYY-MM-DD HH:mm:ss} | {level} | {message}",
         level=settings.LOG_LEVEL,
-        colorize=True
+        colorize=True,
     )
 
     # Add file logger
@@ -24,16 +25,14 @@ def setup_logging() -> None:
         format="{time:YYYY-MM-DD HH:mm:ss} | {level} | {message}",
         level=settings.LOG_LEVEL,
         rotation="500 MB",
-        retention="10 days"
+        retention="10 days",
     )
+
 
 # Custom exception handler
 class APIException(Exception):
     def __init__(
-        self,
-        status_code: int,
-        detail: str,
-        internal_code: str = None
+        self, status_code: int, detail: str, internal_code: str = None
     ) -> None:
         self.status_code = status_code
         self.detail = detail

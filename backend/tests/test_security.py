@@ -40,14 +40,19 @@ def test_tokens_signed_with_an_old_key_are_rejected() -> None:
     )
 
     with pytest.raises(JWTError):
-        jwt.decode(old_token, settings.SECRET_KEY.get_secret_value(), algorithms=["HS256"])
+        jwt.decode(
+            old_token, settings.SECRET_KEY.get_secret_value(), algorithms=["HS256"]
+        )
 
     current_token = create_access_token({"sub": "current-user@example.test"})
-    assert jwt.decode(
-        current_token,
-        settings.SECRET_KEY.get_secret_value(),
-        algorithms=["HS256"],
-    )["sub"] == "current-user@example.test"
+    assert (
+        jwt.decode(
+            current_token,
+            settings.SECRET_KEY.get_secret_value(),
+            algorithms=["HS256"],
+        )["sub"]
+        == "current-user@example.test"
+    )
 
 
 def test_openai_is_optional_until_an_ai_endpoint_is_used(monkeypatch) -> None:
@@ -61,10 +66,19 @@ def test_sensitive_and_data_routes_require_authentication() -> None:
     with TestClient(app) as client:
         assert client.get("/config").status_code == 404
         assert client.get("/api/projects").status_code == 401
-        assert client.post(
-            "/api/annotate",
-            json={"text": "synthetic", "project_id": "00000000-0000-0000-0000-000000000000"},
-        ).status_code == 401
-        assert client.post(
-            "/api/documents/00000000-0000-0000-0000-000000000000/annotate"
-        ).status_code == 401
+        assert (
+            client.post(
+                "/api/annotate",
+                json={
+                    "text": "synthetic",
+                    "project_id": "00000000-0000-0000-0000-000000000000",
+                },
+            ).status_code
+            == 401
+        )
+        assert (
+            client.post(
+                "/api/documents/00000000-0000-0000-0000-000000000000/annotate"
+            ).status_code
+            == 401
+        )

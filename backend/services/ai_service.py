@@ -5,9 +5,11 @@ import asyncio
 from enum import Enum
 from services.openai_client import get_openai_client
 
+
 class ModelType(Enum):
     GPT35 = "gpt-3.5-turbo"
     GPT4 = "gpt-4"
+
 
 class AIService:
     def __init__(
@@ -16,27 +18,31 @@ class AIService:
         self.model = model.value
         self.client = client
 
-    async def generate_prompt(self, project_schema: Dict[str, Any], content: str) -> str:
+    async def generate_prompt(
+        self, project_schema: Dict[str, Any], content: str
+    ) -> str:
         """Generate a context-aware prompt based on project schema"""
-        schema_type = project_schema.get('type', 'classification')
-        labels = project_schema.get('labels', [])
+        schema_type = project_schema.get("type", "classification")
+        labels = project_schema.get("labels", [])
 
         prompts = {
-            'classification': f"""
-                Task: Classify the following text into one of these categories: {', '.join(labels)}
+            "classification": f"""
+                Task: Classify the following text into one of these categories: {", ".join(labels)}
                 Text: {content}
                 Provide your response in JSON format with 'label' and 'confidence' fields.
             """,
-            'entity_recognition': f"""
-                Task: Identify and label entities in the following text using these labels: {', '.join(labels)}
+            "entity_recognition": f"""
+                Task: Identify and label entities in the following text using these labels: {", ".join(labels)}
                 Text: {content}
                 Provide your response in JSON format with 'entities' as a list of {{'text': '', 'label': '', 'start': 0, 'end': 0}} objects.
-            """
+            """,
         }
 
-        return prompts.get(schema_type, prompts['classification'])
+        return prompts.get(schema_type, prompts["classification"])
 
-    async def annotate_document(self, document: Document, project: Project) -> Dict[str, Any]:
+    async def annotate_document(
+        self, document: Document, project: Project
+    ) -> Dict[str, Any]:
         """Annotate a single document using AI"""
         prompt = await self.generate_prompt(project.schema, document.content)
 
@@ -45,29 +51,35 @@ class AIService:
             response = await client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": "You are an expert annotator. Provide annotations in the specified JSON format."},
-                    {"role": "user", "content": prompt}
+                    {
+                        "role": "system",
+                        "content": "You are an expert annotator. Provide annotations in the specified JSON format.",
+                    },
+                    {"role": "user", "content": prompt},
                 ],
-                temperature=0.3
+                temperature=0.3,
             )
 
             return {
-                'content': response.choices[0].message.content or "",
-                'model_version': self.model,
-                'confidence_score': 0.8,
+                "content": response.choices[0].message.content or "",
+                "model_version": self.model,
+                "confidence_score": 0.8,
             }
         except Exception as e:
             raise AIAnnotationError(f"Failed to annotate document: {str(e)}")
 
-    async def batch_annotate(self, documents: List[Document], project: Project, batch_size: int = 5) -> List[Dict[str, Any]]:
+    async def batch_annotate(
+        self, documents: List[Document], project: Project, batch_size: int = 5
+    ) -> List[Dict[str, Any]]:
         """Batch process documents for annotation"""
         results = []
         for i in range(0, len(documents), batch_size):
-            batch = documents[i:i + batch_size]
+            batch = documents[i : i + batch_size]
             tasks = [self.annotate_document(doc, project) for doc in batch]
             batch_results = await asyncio.gather(*tasks, return_exceptions=True)
             results.extend(batch_results)
         return results
+
 
 class AIAnnotationError(Exception):
     pass

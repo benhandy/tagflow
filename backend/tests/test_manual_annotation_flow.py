@@ -39,7 +39,12 @@ def test_signup_project_and_manual_annotation_work_without_openai() -> None:
         upload = client.post(
             f"/api/projects/{project_id}/documents/batch",
             headers=headers,
-            files=[("files", ("sample.txt", b"Avery Lane lives in Providence.", "text/plain"))],
+            files=[
+                (
+                    "files",
+                    ("sample.txt", b"Avery Lane lives in Providence.", "text/plain"),
+                )
+            ],
         )
         assert upload.status_code == 200
 

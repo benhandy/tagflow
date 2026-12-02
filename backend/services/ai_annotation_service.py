@@ -9,15 +9,15 @@ import numpy as np
 from .prompt_templates import PromptManager, AnnotationType
 from services.openai_client import AIConfigurationError, get_openai_client
 
+
 class AnnotationConfidence(Enum):
     LOW = 0.6
     MEDIUM = 0.8
     HIGH = 0.9
 
+
 class AIAnnotationService:
-    def __init__(
-        self, model: str = "gpt-3.5-turbo", client: AsyncOpenAI | None = None
-    ):
+    def __init__(self, model: str = "gpt-3.5-turbo", client: AsyncOpenAI | None = None):
         self.model = model
         self.client = client
         self.confidence_threshold = AnnotationConfidence.MEDIUM.value
@@ -27,24 +27,21 @@ class AIAnnotationService:
 
     async def generate_system_prompt(self, project_schema: Dict) -> str:
         """Generate a context-aware system prompt using the prompt manager"""
-        schema_type = project_schema.get('type', 'classification')
-        labels = project_schema.get('labels', [])
-        domain = project_schema.get('domain')
-        examples = project_schema.get('examples', [])
+        schema_type = project_schema.get("type", "classification")
+        labels = project_schema.get("labels", [])
+        domain = project_schema.get("domain")
+        examples = project_schema.get("examples", [])
 
         # Map schema type to AnnotationType
         task_type = {
-            'classification': AnnotationType.CLASSIFICATION,
-            'ner': AnnotationType.ENTITY_RECOGNITION,
-            'sentiment': AnnotationType.SENTIMENT,
-            'relation': AnnotationType.RELATION
+            "classification": AnnotationType.CLASSIFICATION,
+            "ner": AnnotationType.ENTITY_RECOGNITION,
+            "sentiment": AnnotationType.SENTIMENT,
+            "relation": AnnotationType.RELATION,
         }.get(schema_type, AnnotationType.CLASSIFICATION)
 
         return self.prompt_manager.get_prompt(
-            task_type=task_type,
-            labels=labels,
-            domain=domain,
-            examples=examples
+            task_type=task_type, labels=labels, domain=domain, examples=examples
         )
 
     async def annotate_document(
@@ -52,7 +49,7 @@ class AIAnnotationService:
         document: Document,
         project: Project,
         db: AsyncSession,
-        retry_count: int = 0
+        retry_count: int = 0,
     ) -> Dict[str, Any]:
         """Annotate a single document with retry logic and confidence thresholding"""
         try:
@@ -63,10 +60,10 @@ class AIAnnotationService:
                 model=self.model,
                 messages=[
                     {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": document.content}
+                    {"role": "user", "content": document.content},
                 ],
                 temperature=self.temperature,
-                max_tokens=1000
+                max_tokens=1000,
             )
 
             result = self._parse_ai_response(
@@ -81,7 +78,9 @@ class AIAnnotationService:
             elif retry_count < self.max_retries:
                 # Retry with adjusted temperature
                 self.temperature -= 0.1
-                return await self.annotate_document(document, project, db, retry_count + 1)
+                return await self.annotate_document(
+                    document, project, db, retry_count + 1
+                )
             else:
                 return self._create_low_confidence_result()
 
@@ -91,8 +90,12 @@ class AIAnnotationService:
             raise
         except Exception as e:
             if retry_count < self.max_retries:
-                return await self.annotate_document(document, project, db, retry_count + 1)
-            raise AIAnnotationError(f"Failed to annotate document after {self.max_retries} retries: {str(e)}")
+                return await self.annotate_document(
+                    document, project, db, retry_count + 1
+                )
+            raise AIAnnotationError(
+                f"Failed to annotate document after {self.max_retries} retries: {str(e)}"
+            )
 
     def _parse_ai_response(self, content: str) -> Dict[str, Any]:
         """Parse and validate AI response"""
@@ -101,11 +104,11 @@ class AIAnnotationService:
                 content = json.loads(content)
 
             # Normalize confidence scores
-            if 'label' in content:
-                content['confidence'] = float(content['confidence'])
-            elif 'entities' in content:
-                for entity in content['entities']:
-                    entity['confidence'] = float(entity['confidence'])
+            if "label" in content:
+                content["confidence"] = float(content["confidence"])
+            elif "entities" in content:
+                for entity in content["entities"]:
+                    entity["confidence"] = float(entity["confidence"])
 
             return content
         except json.JSONDecodeError:
@@ -113,21 +116,17 @@ class AIAnnotationService:
 
     def _check_confidence_threshold(self, result: Dict[str, Any]) -> bool:
         """Check if annotation meets confidence threshold"""
-        if 'label' in result:
-            return result['confidence'] >= self.confidence_threshold
-        elif 'entities' in result:
+        if "label" in result:
+            return result["confidence"] >= self.confidence_threshold
+        elif "entities" in result:
             return all(
-                entity['confidence'] >= self.confidence_threshold
-                for entity in result['entities']
+                entity["confidence"] >= self.confidence_threshold
+                for entity in result["entities"]
             )
         return False
 
     async def _store_successful_prompt(
-        self,
-        db: AsyncSession,
-        prompt: str,
-        document: Document,
-        result: Dict[str, Any]
+        self, db: AsyncSession, prompt: str, document: Document, result: Dict[str, Any]
     ) -> None:
         """Store successful prompts for active learning"""
         # Implementation depends on your prompt storage model
@@ -135,17 +134,10 @@ class AIAnnotationService:
 
     def _create_low_confidence_result(self) -> Dict[str, Any]:
         """Create a result indicating low confidence"""
-        return {
-            'label': 'uncertain',
-            'confidence': 0.0,
-            'needs_review': True
-        }
+        return {"label": "uncertain", "confidence": 0.0, "needs_review": True}
 
     async def learn_from_corrections(
-        self,
-        db: AsyncSession,
-        document_id: str,
-        corrections: Dict[str, Any]
+        self, db: AsyncSession, document_id: str, corrections: Dict[str, Any]
     ) -> None:
         """Update AI model based on human corrections"""
         # Fetch original annotation and document
@@ -158,21 +150,14 @@ class AIAnnotationService:
 
         # Store correction as training example
         await self._store_training_example(
-            db,
-            document.content,
-            annotation.content,
-            corrections
+            db, document.content, annotation.content, corrections
         )
 
         # Adjust confidence thresholds based on historical accuracy
         await self._update_confidence_thresholds(db)
 
     async def _store_training_example(
-        self,
-        db: AsyncSession,
-        text: str,
-        ai_annotation: Dict,
-        human_correction: Dict
+        self, db: AsyncSession, text: str, ai_annotation: Dict, human_correction: Dict
     ) -> None:
         """Store examples for active learning"""
         # Implementation depends on your training example storage model
@@ -192,8 +177,8 @@ class AIAnnotationService:
         confidences = []
         accuracies = []
         for ann in recent_annotations.scalars():
-            if 'confidence' in ann.content:
-                confidences.append(ann.content['confidence'])
+            if "confidence" in ann.content:
+                confidences.append(ann.content["confidence"])
                 accuracies.append(1.0 if ann.verified else 0.0)
 
         if confidences:
@@ -218,13 +203,18 @@ class AIAnnotationService:
 
             precision = tp / (tp + fp) if (tp + fp) > 0 else 0
             recall = tp / (tp + fn) if (tp + fn) > 0 else 0
-            f1 = 2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0
+            f1 = (
+                2 * (precision * recall) / (precision + recall)
+                if (precision + recall) > 0
+                else 0
+            )
 
             if f1 > best_f1:
                 best_f1 = f1
                 best_threshold = threshold
 
         return best_threshold
+
 
 class AIAnnotationError(Exception):
     pass

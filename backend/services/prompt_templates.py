@@ -2,12 +2,14 @@ from typing import Dict, List, Any
 from enum import Enum
 import json
 
+
 class AnnotationType(Enum):
     CLASSIFICATION = "classification"
     ENTITY_RECOGNITION = "entity_recognition"
     SENTIMENT = "sentiment"
     RELATION = "relation"
     SEQUENCE = "sequence"
+
 
 class PromptTemplate:
     def __init__(self, task_type: AnnotationType):
@@ -132,31 +134,33 @@ class PromptTemplate:
                     }
                 }
                 """,
-            }
+            },
         }
 
     def generate_prompt(
         self,
         labels: List[str],
         examples: List[Dict[str, Any]] = None,
-        domain_context: str = None
+        domain_context: str = None,
     ) -> str:
         instruction_set = self.instruction_sets[self.task_type.value]
-        
+
         prompt_parts = [
             f"# System Role\n{instruction_set['system_role']}",
             f"# Task Description\n{instruction_set['task_description']}",
-            f"# Available Labels\n{', '.join(labels)}"
+            f"# Available Labels\n{', '.join(labels)}",
         ]
 
         if domain_context:
             prompt_parts.append(f"# Domain Context\n{domain_context}")
 
         if examples:
-            examples_text = "\n\n".join([
-                f"Example {i+1}:\nText: {ex['text']}\nAnnotation: {json.dumps(ex['annotation'], indent=2)}"
-                for i, ex in enumerate(examples[:3])
-            ])
+            examples_text = "\n\n".join(
+                [
+                    f"Example {i + 1}:\nText: {ex['text']}\nAnnotation: {json.dumps(ex['annotation'], indent=2)}"
+                    for i, ex in enumerate(examples[:3])
+                ]
+            )
             prompt_parts.append(f"# Examples\n{examples_text}")
 
         prompt_parts.append("""
@@ -172,10 +176,8 @@ class PromptTemplate:
 
     def add_example(self, text: str, annotation: Dict[str, Any]) -> None:
         """Add a few-shot example to the prompt template"""
-        self.few_shot_examples.append({
-            "text": text,
-            "annotation": annotation
-        })
+        self.few_shot_examples.append({"text": text, "annotation": annotation})
+
 
 class PromptManager:
     def __init__(self):
@@ -190,7 +192,7 @@ class PromptManager:
         task_type: AnnotationType,
         labels: List[str],
         domain: str = None,
-        examples: List[Dict[str, Any]] = None
+        examples: List[Dict[str, Any]] = None,
     ) -> str:
         template = self.templates[task_type]
         domain_context = self.domain_contexts.get(domain)
@@ -198,4 +200,4 @@ class PromptManager:
 
     def add_domain_context(self, domain: str, context: str) -> None:
         """Add domain-specific context for prompts"""
-        self.domain_contexts[domain] = context 
+        self.domain_contexts[domain] = context

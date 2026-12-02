@@ -9,9 +9,7 @@ from core.security import get_password_hash
 from database import AsyncSessionLocal
 from models import Document, Project, User, UserRole
 
-SAMPLE_CONTENT = (
-    "Avery Lane works at Northstar Research in Providence, Rhode Island."
-)
+SAMPLE_CONTENT = "Avery Lane works at Northstar Research in Providence, Rhode Island."
 
 
 async def seed_database() -> None:
@@ -61,9 +59,10 @@ async def seed_database() -> None:
             project = Project(
                 name="Sample Project",
                 description="Synthetic data for trying Tagflow locally.",
-                schema={"type": "entity_recognition", "labels": [
-                    "PERSON", "ORGANIZATION", "LOCATION"
-                ]},
+                schema={
+                    "type": "entity_recognition",
+                    "labels": ["PERSON", "ORGANIZATION", "LOCATION"],
+                },
                 created_by=admin.id,
             )
             session.add(project)

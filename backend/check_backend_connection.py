@@ -1,6 +1,7 @@
 import requests
 import sys
 
+
 def check_backend_connection():
     try:
         response = requests.get("http://localhost:8001/test")
@@ -9,8 +10,11 @@ def check_backend_connection():
         return True
     except requests.exceptions.ConnectionError:
         print("❌ ERROR: Cannot connect to backend!")
-        print("Make sure you're running: uvicorn main:app --reload --host 0.0.0.0 --port 8001")
+        print(
+            "Make sure you're running: uvicorn main:app --reload --host 0.0.0.0 --port 8001"
+        )
         return False
+
 
 if __name__ == "__main__":
     print("Testing backend connection...")
