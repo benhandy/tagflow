@@ -92,27 +92,15 @@ export class ApiClient {
     return this.api.get(`/api/documents/${documentId}`).then((res) => res.data);
   }
 
-  async uploadDocument(projectId: string, content: string) {
+  async uploadDocuments(projectId: string, files: File[]) {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file, file.name));
     return this.api
-      .post(`/api/projects/${projectId}/documents`, { content })
+      .post(`/api/projects/${projectId}/documents/batch`, formData)
       .then((res) => res.data);
   }
 
   // Annotation endpoints
-  async createAnnotation(documentId: string) {
-    return this.api
-      .post(`/api/documents/${documentId}/annotate`)
-      .then((res) => res.data);
-  }
-
-  async verifyAnnotation(annotationId: string, isApproved: boolean) {
-    return this.api
-      .put(`/api/annotations/${annotationId}/verify`, {
-        is_approved: isApproved,
-      })
-      .then((res) => res.data);
-  }
-
   async getDocumentAnnotations(documentId: string) {
     return this.api
       .get(`/api/documents/${documentId}/annotations`)
