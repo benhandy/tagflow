@@ -1,76 +1,70 @@
-from typing import Optional, Dict, Any
-from pydantic_settings import BaseSettings
-from pydantic import PostgresDsn, SecretStr, validator
 from functools import lru_cache
+from typing import Optional
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL
+
 
 class Settings(BaseSettings):
-    # Project Info
+    model_config = SettingsConfigDict(
+        case_sensitive=True,
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
     PROJECT_NAME: str = "TagFlow"
     VERSION: str = "1.0.0"
     API_V1_STR: str = "/api/v1"
-    
-    # Security
-    SECRET_KEY: SecretStr
-    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8  # 8 days
 
-    @validator("SECRET_KEY")
+    SECRET_KEY: SecretStr
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 8
+
+    @field_validator("SECRET_KEY")
+    @classmethod
     def validate_secret_key(cls, value: SecretStr) -> SecretStr:
         secret = value.get_secret_value()
         if len(secret) < 32 or secret.lower().startswith(("replace-", "change-")):
             raise ValueError("SECRET_KEY must be generated and at least 32 characters")
         return value
-    
-    # Database
+
     POSTGRES_SERVER: str
     POSTGRES_USER: str
-    POSTGRES_PASSWORD: str
+    POSTGRES_PASSWORD: SecretStr
     POSTGRES_DB: str
-    POSTGRES_PORT: str = "5432"
-    SQLALCHEMY_DATABASE_URI: Optional[PostgresDsn] = None
+    POSTGRES_PORT: int = 5432
 
-    @validator("SQLALCHEMY_DATABASE_URI", pre=True)
-    def assemble_db_connection(cls, v: Optional[str], values: Dict[str, Any]) -> Any:
-        if isinstance(v, str):
-            return v
-        return PostgresDsn.build(
-            scheme="postgresql+asyncpg",
-            user=values.get("POSTGRES_USER"),
-            password=values.get("POSTGRES_PASSWORD"),
-            host=values.get("POSTGRES_SERVER"),
-            port=values.get("POSTGRES_PORT"),
-            path=f"/{values.get('POSTGRES_DB') or ''}",
-        )
+    @property
+    def SQLALCHEMY_DATABASE_URI(self) -> str:
+        return URL.create(
+            "postgresql+asyncpg",
+            username=self.POSTGRES_USER,
+            password=self.POSTGRES_PASSWORD.get_secret_value(),
+            host=self.POSTGRES_SERVER,
+            port=self.POSTGRES_PORT,
+            database=self.POSTGRES_DB,
+        ).render_as_string(hide_password=False)
 
-    # CORS
     BACKEND_CORS_ORIGINS: list[str] = [
-        "http://localhost:3000",  # React default
-        "http://localhost:3001",  # Alternative port
-        "http://localhost:8080",  # Alternative port
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://localhost:8080",
     ]
 
-    # OpenAI
     OPENAI_API_KEY: Optional[SecretStr] = None
     OPENAI_MODEL: str = "gpt-3.5-turbo"
-    
-    # Redis (for caching)
+
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
-    
-    # Logging
     LOG_LEVEL: str = "INFO"
-    
-    # File Upload
-    MAX_UPLOAD_SIZE: int = 10 * 1024 * 1024  # 10MB
+    MAX_UPLOAD_SIZE: int = 10 * 1024 * 1024
     ALLOWED_FILE_TYPES: list[str] = ["txt", "pdf", "doc", "docx"]
 
-    class Config:
-        case_sensitive = True
-        env_file = ".env"
 
-# Create a cached instance of settings
-@lru_cache()
+@lru_cache
 def get_settings() -> Settings:
     return Settings()
 
-# Export settings instance
+
 settings = get_settings()
