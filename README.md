@@ -37,37 +37,34 @@ flowchart LR
 - PostgreSQL 16, or Docker Compose
 - OpenAI API key only for AI suggestions
 
-## Run with Docker Compose
+## First five minutes: annotate a sample document
 
-Copy `backend/.env.example` to `backend/.env`. Set a database password and generate a stable signing key:
+This walkthrough needs Docker Compose v2 and Make. It does not need local Python, Node.js, PostgreSQL, or an OpenAI key. The first image build can take longer than five minutes.
 
-```bash
-python -c 'import secrets; print(secrets.token_urlsafe(32))'
-```
+1. Create your local settings file:
 
-Put the generated value in `SECRET_KEY`. Set unique `TAGFLOW_SEED_ADMIN_PASSWORD` and `TAGFLOW_SEED_ANNOTATOR_PASSWORD` values in the same file. Leave `OPENAI_API_KEY` empty to try manual annotation without AI.
+   ```bash
+   make env
+   ```
 
-The backend validates required settings before startup. Errors identify missing or invalid variable names without printing their values. Redis host and port are optional and default to localhost.
+2. Open `backend/.env`. Set `POSTGRES_PASSWORD`, `SECRET_KEY`, `TAGFLOW_SEED_ADMIN_PASSWORD`, and `TAGFLOW_SEED_ANNOTATOR_PASSWORD` to unique local values. Generate a value with `openssl rand -hex 32` and use a new value for each setting. Leave `OPENAI_API_KEY` blank for this walkthrough. Never commit `backend/.env`.
+3. Build and start the app, then add the synthetic sample project and users:
 
-The batch AI endpoint accepts 1–20 document UUIDs and is limited to 10 requests per minute per client IP by default (`AI_REQUESTS_PER_MINUTE`). The limiter is in memory for this single-process app; multi-worker deployments need shared rate-limit storage. Behind a reverse proxy, configure trusted client IP handling before relying on per-IP limits.
+   ```bash
+   make up
+   make seed
+   ```
 
-Start the database and app. Compose reads credentials from that one backend env file; the backend container connects to the database service by its Compose name.
+4. Open <http://localhost:3000> and sign in as `annotator@tagflow.ai` with your `TAGFLOW_SEED_ANNOTATOR_PASSWORD` value. Open the sample document, select **Avery Lane**, choose the **PERSON** label, and save. Reopen the document to see the saved annotation.
+5. Manual annotation works with `OPENAI_API_KEY` blank. Stop the app with `make down`; this preserves the local database volume.
 
-Compose builds the production API and static frontend images. Rebuild after code changes with `docker compose --env-file backend/.env up --build`; use the local Node commands below for frontend hot reload. The frontend image defaults to `http://localhost:8000` for the API. Set `VITE_API_URL` in the shell before building for a non-local API origin, and configure the backend CORS origins to include the frontend origin.
+## Docker Compose details
 
-```bash
-docker compose --env-file backend/.env up --build
-```
+Compose builds the production API and static frontend images. The backend applies Alembic migrations at startup and connects to the Compose database service. The API and interactive docs are at <http://localhost:8000> and <http://localhost:8000/docs>.
 
-In another terminal, create the synthetic demo users and sample project:
+The backend validates required settings before startup. Redis host and port are optional and default to localhost. The batch AI endpoint accepts 1–20 document UUIDs and is limited to 10 requests per minute per client IP by default (`AI_REQUESTS_PER_MINUTE`). This limit is process-local; multi-worker deployments need shared rate-limit storage. Behind a reverse proxy, configure trusted client IP handling before relying on per-IP limits.
 
-```bash
-docker compose exec backend python -m scripts.seed_db
-```
-
-Open <http://localhost:3000>. Sign in as `annotator@tagflow.ai` using the annotator password you set. The sample document is synthetic. The API and interactive docs are at <http://localhost:8000> and <http://localhost:8000/docs>.
-
-The Compose setup uses the named `tagflow_postgres_data_v16` volume. To stop the app, run `docker compose down`. To also remove this local demo database and its data, run `docker compose down --volumes`.
+The frontend image defaults to `http://localhost:8000` for the API. For a non-local API origin, set `VITE_API_URL` when building and configure the backend CORS origins to include the frontend origin. The Compose database uses the named `tagflow_postgres_data_v16` volume. To delete that local database and its data, run `docker compose --env-file backend/.env down --volumes`.
 
 ## Run locally without Docker
 
