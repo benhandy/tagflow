@@ -97,3 +97,47 @@ jobs:
         working-directory: backend
       - run: python scripts/check_coverage.py
         working-directory: backend
+
+  compose-smoke:
+    name: compose-smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create ephemeral Compose settings
+        run: |
+          python - <<'PY'
+          import secrets
+          from pathlib import Path
+
+          values = {
+              "POSTGRES_SERVER": "localhost",
+              "POSTGRES_PORT": "5432",
+              "POSTGRES_USER": "tagflow",
+              "POSTGRES_PASSWORD": secrets.token_urlsafe(24),
+              "POSTGRES_DB": "tagflow",
+              "SECRET_KEY": secrets.token_urlsafe(32),
+              "OPENAI_API_KEY": "",
+              "OPENAI_MODEL": "gpt-3.5-turbo",
+              "TAGFLOW_SEED_ADMIN_PASSWORD": secrets.token_urlsafe(24),
+              "TAGFLOW_SEED_ANNOTATOR_PASSWORD": secrets.token_urlsafe(24),
+          }
+          env_file = Path("backend/.env")
+          env_file.write_text("\n".join(f"{key}={value}" for key, value in values.items()) + "\n")
+          env_file.chmod(0o600)
+          PY
+      - name: Validate and start Compose
+        run: |
+          docker compose --env-file backend/.env config --quiet
+          docker compose --env-file backend/.env up -d --build
+      - name: Smoke test the running stack
+        run: |
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://localhost:8000/ >/dev/null; then break; fi
+            sleep 3
+          done
+          curl --fail --silent http://localhost:3000/ >/dev/null
+          docker compose --env-file backend/.env exec -T backend python -m scripts.seed_db
+          docker compose --env-file backend/.env exec -T backend python scripts/compose_smoke.py
+      - name: Stop Compose
+        if: always()
+        run: docker compose --env-file backend/.env down || true
