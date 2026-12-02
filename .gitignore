@@ -68,6 +68,7 @@ htmlcov/
 .tox/
 .coverage
 .coverage.*
+coverage.json
 .cache
 nosetests.xml
 coverage.xml
