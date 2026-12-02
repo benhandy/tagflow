@@ -1,15 +1,35 @@
 # Tagflow
 
-Tagflow is a text annotation app for preparing machine learning datasets. It uses a React and TypeScript frontend, a FastAPI backend, PostgreSQL, and OpenAI for batch annotation.
+Tagflow is a text annotation app for preparing machine-learning datasets. Select spans of text, assign labels, and save annotations; batch annotation can suggest labels across selected documents.
 
-## Current workflow
+![Tagflow sign-in screen](docs/tagflow-login.png)
+
+The screenshot shows the current sign-in view. The app expects accounts and project data in its database; this repository does not provide a public demo account.
+
+## What it does
 
 - Sign in and browse available projects and their documents.
 - Select text spans and assign labels from the project schema.
 - Save manual annotations.
 - Select multiple documents and request AI annotations with GPT-3.5 Turbo or GPT-4.
 
-The current interface works with text documents. Project creation and document uploads are not available in the UI. Accounts must already exist in the database; there is no supported sign-up or first-user setup flow yet.
+The current interface focuses on reviewing existing text projects. Project creation and document uploads are not exposed in the UI. Accounts must already exist in the database; the first-user setup flow is not documented as a fresh-install path.
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  A[React + TypeScript UI] -->|authenticated API requests| B[FastAPI]
+  B --> C[(PostgreSQL)]
+  B -->|batch annotation| D[OpenAI API]
+```
+
+### Technical choices
+
+- React and TypeScript keep the annotation interface separate from the API; Tailwind CSS supplies the UI styling.
+- FastAPI exposes the application endpoints, with PostgreSQL holding project, document, and annotation data.
+- Human span labels remain editable. AI batch annotations are a separate suggestion path that uses an OpenAI model.
+- The app is organized around a persistent database, so it is not a self-contained, zero-setup demo.
 
 ## Requirements
 
@@ -18,7 +38,7 @@ The current interface works with text documents. Project creation and document u
 - PostgreSQL
 - An OpenAI API key (required by backend settings; used for batch annotation)
 
-The backend expects an initialized Tagflow database. This repository does not yet include a complete fresh-install migration or database seeding flow.
+The backend expects an initialized Tagflow database. The repository includes migration and seed-related code, but does not yet document a complete, verified fresh-install flow. Review the schema, authentication, and seed scripts before using them with non-demo data.
 
 ## Run locally
 
@@ -36,7 +56,7 @@ OPENAI_API_KEY=your-openai-api-key
 SECRET_KEY=replace-with-a-stable-random-secret
 ```
 
-Keep `SECRET_KEY` stable between restarts so existing login tokens remain valid. The account, project, and document records must already be present in the database.
+Keep `SECRET_KEY` stable between restarts so existing login tokens remain valid. An account must already exist in the database, along with any projects and documents you want to review.
 
 Install and start the backend:
 
@@ -68,20 +88,12 @@ Build the frontend for deployment with:
 npm run build
 ```
 
-## API routes used by the app
-
-- `POST /api/v1/auth/token` — sign in
-- `GET /api/projects` and `GET /api/projects/{project_id}` — list and load projects
-- `GET /api/projects/{project_id}/documents` — list project documents
-- `GET /api/documents/{document_id}` — load a document
-- `GET` and `PUT /api/documents/{document_id}/annotations` — read and save manual annotations
-- `POST /api/annotations/batch/{project_id}` — annotate selected documents with AI
-
 ## Project structure
 
 ```text
 backend/   FastAPI app, database models, and annotation services
 front/     React and TypeScript app
+docs/      Project screenshots
 ```
 
 ## Contributing
