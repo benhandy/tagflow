@@ -95,9 +95,9 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
           {annotations.map((ann, index) => (
             <div
               key={index}
-              className="flex items-center justify-between p-2 bg-gray-50 rounded"
+              className="flex flex-wrap items-center justify-between gap-3 p-2 bg-gray-50 rounded"
             >
-              <div>
+              <div className="min-w-0 flex-1">
                 <Typography variant="body2" className="font-medium">
                   {ann.label}
                 </Typography>
@@ -106,6 +106,20 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
               <Typography variant="caption">
                 {Math.round(ann.confidence * 100)}% confident
               </Typography>
+              <Button
+                type="button"
+                variant="secondary"
+                size="small"
+                disabled={loading}
+                aria-label={`Remove ${ann.label} annotation for ${ann.text}`}
+                onClick={() =>
+                  setAnnotations((current) =>
+                    current.filter((_, currentIndex) => currentIndex !== index),
+                  )
+                }
+              >
+                Remove
+              </Button>
             </div>
           ))}
         </div>
