@@ -1,19 +1,19 @@
 # Tagflow
 
-Tagflow is a text annotation app for preparing machine-learning datasets. Select spans of text, assign labels, and save annotations; batch annotation can suggest labels across selected documents.
+Tagflow is a text annotation app for preparing machine-learning datasets. Select spans of text, assign labels, and save annotations. Batch annotation can request AI suggestions across selected documents.
 
 ![Tagflow sign-in screen](docs/tagflow-login.png)
 
-The screenshot shows the current sign-in view. The app expects accounts and project data in its database; this repository does not provide a public demo account.
+The app runs locally with synthetic sample data. There is no public demo account.
 
 ## What it does
 
-- Sign in and browse available projects and their documents.
-- Select text spans and assign labels from the project schema.
-- Save manual annotations.
-- Select multiple documents and request AI annotations with GPT-3.5 Turbo or GPT-4.
+- Sign in and browse projects and documents.
+- Select text spans and assign labels from a project schema.
+- Save manual annotations without an AI key.
+- Request AI annotations with an OpenAI API key.
 
-The current interface focuses on reviewing existing text projects. Project creation and document uploads are not exposed in the UI. Accounts must already exist in the database; the first-user setup flow is not documented as a fresh-install path.
+Project creation and document uploads are available through the API. The UI focuses on reviewing and annotating existing text projects.
 
 ## How it fits together
 
@@ -21,58 +21,60 @@ The current interface focuses on reviewing existing text projects. Project creat
 flowchart LR
   A[React + TypeScript UI] -->|authenticated API requests| B[FastAPI]
   B --> C[(PostgreSQL)]
-  B -->|batch annotation| D[OpenAI API]
+  B -->|optional AI suggestions| D[OpenAI API]
 ```
 
-### Technical choices
-
-- React and TypeScript keep the annotation interface separate from the API; Tailwind CSS supplies the UI styling.
-- FastAPI exposes the application endpoints, with PostgreSQL holding project, document, and annotation data.
-- Human span labels remain editable. AI batch annotations are a separate suggestion path that uses an OpenAI model.
-- The app is organized around a persistent database, so it is not a self-contained, zero-setup demo.
+- React 18, TypeScript, Vite, React Router, and Axios power the frontend.
+- FastAPI and SQLAlchemy provide the API and database layer.
+- Alembic creates and updates the database schema.
+- Dependencies are pinned in the npm lockfile and hashed Python lockfiles.
 
 ## Requirements
 
 - Python 3.13
-- Node.js 24 (see `front/.nvmrc`)
-- PostgreSQL
-- An OpenAI API key only when using AI annotation; manual annotation works without it
+- Node.js 24
+- PostgreSQL 16, or Docker Compose
+- OpenAI API key only for AI suggestions
 
-The backend expects an initialized Tagflow database. The repository includes migration and seed-related code, but does not yet document a complete, verified fresh-install flow. Review the schema, authentication, and seed scripts before using them with non-demo data.
+## Run with Docker Compose
 
-To run the optional seed script, set unique `TAGFLOW_SEED_ADMIN_PASSWORD` and `TAGFLOW_SEED_ANNOTATOR_PASSWORD` values in `backend/.env`; the script has no built-in passwords.
+Copy `backend/.env.example` to `backend/.env`. Set a database password and generate a stable signing key:
 
-## Run locally
-
-### Backend
-
-Start PostgreSQL, then create `backend/.env` with your connection details and keys:
-
-```dotenv
-POSTGRES_SERVER=localhost
-POSTGRES_PORT=5432
-POSTGRES_USER=tagflow
-POSTGRES_PASSWORD=change-this-password
-POSTGRES_DB=tagflow
-OPENAI_API_KEY=your-openai-api-key
-SECRET_KEY=
+```bash
+python -c 'import secrets; print(secrets.token_urlsafe(32))'
 ```
 
-Generate `SECRET_KEY` with `python -c 'import secrets; print(secrets.token_urlsafe(32))'` and keep it stable between restarts. The backend refuses to start without a generated secret. An account must already exist in the database, along with any projects and documents you want to review.
+Put the generated value in `SECRET_KEY`. Set unique `TAGFLOW_SEED_ADMIN_PASSWORD` and `TAGFLOW_SEED_ANNOTATOR_PASSWORD` values in the same file. Leave `OPENAI_API_KEY` empty to try manual annotation without AI.
 
-Install and start the backend:
+Start the database and app. Compose reads credentials from that one backend env file; the backend container connects to the database service by its Compose name.
+
+```bash
+docker compose --env-file backend/.env up --build
+```
+
+In another terminal, create the synthetic demo users and sample project:
+
+```bash
+docker compose exec backend python -m scripts.seed_db
+```
+
+Open <http://localhost:3000>. Sign in as `annotator@tagflow.ai` using the annotator password you set. The sample document is synthetic. The API and interactive docs are at <http://localhost:8000> and <http://localhost:8000/docs>.
+
+The Compose setup uses the named `tagflow_postgres_data_v16` volume. To stop the app, run `docker compose down`. To also remove this local demo database and its data, run `docker compose down --volumes`.
+
+## Run locally without Docker
+
+Create `backend/.env` as described above and start PostgreSQL with the matching database, user, and password. In a terminal:
 
 ```bash
 cd backend
-python -m venv .venv
+python3.13 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+python -m pip install --require-hashes -r requirements-dev.lock
+alembic upgrade head
+python -m scripts.seed_db
 uvicorn main:app --reload --port 8000
 ```
-
-The API is available at `http://localhost:8000`; interactive API documentation is at `http://localhost:8000/docs`.
-
-### Frontend
 
 In another terminal:
 
@@ -82,29 +84,39 @@ npm ci
 npm run dev
 ```
 
-For the default local API address, no frontend environment file is needed. To use a different backend, copy `front/.env.example` to `front/.env` and set `VITE_API_URL`. `REACT_APP_API_URL` is also accepted for existing local setups.
+Open <http://localhost:3000> and sign in as `annotator@tagflow.ai` with the password set in `TAGFLOW_SEED_ANNOTATOR_PASSWORD`.
 
-Open `http://localhost:3000`.
+## Checks
 
-Build the frontend for deployment with:
+Run frontend checks from `front/`:
 
 ```bash
+npm run lint
+npm run format:check
+npm test
 npm run build
+npm audit --audit-level=high
 ```
 
-The frontend uses Vite, React 18, React Router 7, and Axios 1. Its build checks TypeScript before creating the optimized bundle in `front/dist`.
+Run backend checks from `backend/`:
+
+```bash
+ruff check .
+ruff format --check .
+pytest
+```
+
+The database-backed onboarding test is skipped unless `TAGFLOW_RUN_DB_TESTS=1` is set and an isolated PostgreSQL database is available. GitHub Actions starts its own PostgreSQL service and runs it. CI also applies the Alembic migration to an empty database before running the tests.
 
 ## Project structure
 
 ```text
-backend/   FastAPI app, database models, and annotation services
+backend/   FastAPI app, database models, Alembic migrations, and seed script
 front/     React and TypeScript app
-docs/      Project screenshots
+docs/      Screenshots and project notes
 ```
 
-## Contributing
-
-Open an issue to discuss a larger change, then submit a pull request with a focused description and the checks you ran.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the contributor workflow and [SECURITY.md](SECURITY.md) for private vulnerability reports and the history-rewrite status.
 
 ## License
 

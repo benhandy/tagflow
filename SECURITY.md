@@ -1,0 +1,28 @@
+# Security policy
+
+## Reporting a vulnerability
+
+Please report security issues privately through [GitHub's private vulnerability reporting form](https://github.com/benhandy/tagflow/security/advisories/new). Do not open a public issue for an unpatched vulnerability. Include the affected version, reproduction steps, and impact. The project maintainer will acknowledge the report and coordinate a fix.
+
+## Current security controls
+
+- The repository is public, with secret scanning and push protection enabled.
+- Private vulnerability reporting is enabled.
+- Dependabot vulnerability alerts and security updates are enabled; weekly dependency update pull requests are configured and checked by CI.
+- Runtime dependencies are installed from a hashed Python lockfile; frontend installs use the committed npm lockfile.
+- The backend requires a generated signing key and protects data routes with authentication.
+- AI annotation is optional; manual annotations do not need an OpenAI key.
+
+## Public history status (checked 2026-12-02)
+
+The public branch history was rewritten to remove old environment files, tracked frontend caches, and a seed script that held passwords. A previously exposed commit remains accessible by its hash. GitHub currently shows only the `main` branch, with no tags, forks, or pull requests, and zero secret-scanning alerts. The maintainer has chosen not to ask GitHub Support to remove the old commit.
+
+Treat every value that appeared in the old history as burned. History rewriting does not revoke credentials or erase existing clones and caches. The checks completed locally found:
+
+- The current backend refuses to start without a generated signing key; the local key is rotated. Tests verify that tokens signed with a different key fail validation. No active Tagflow deployment or deployment environment was identified, so no production signing key or token set was available for direct verification.
+- No local PostgreSQL role matches the old configured database user. No active Tagflow database service or alternate deployment was identified, so the old password could not be tested against an external database.
+- The local OpenAI setting is a placeholder, not a provider key. No live Tagflow service or provider key was identified.
+- The current seed script has no default passwords and requires two explicit values. No GitHub Actions secrets or repository deployment environments were configured, and no evidence that the old seed passwords were deployed was found.
+- No active app, database, or OpenAI deployment was identified, so provider authentication and usage logs were not available to review.
+
+GitHub's optional validity checks and non-provider pattern scanning are not enabled in the current repository settings. They would not replace rotation of custom values such as JWT keys and database passwords. Do not claim that the old history is fully purged; keep treating its contents as public and monitor any service that later receives credentials.
