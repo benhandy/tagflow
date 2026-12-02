@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: front/.nvmrc
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - run: npm ci
+        working-directory: front
+      - run: npm run lint
+        working-directory: front
+      - run: npm run format:check
+        working-directory: front
+      - run: npm test
+        working-directory: front
+      - run: npm run build
+        working-directory: front
+      - run: npm audit --audit-level=high
+        working-directory: front
+
+  backend:
+    name: backend
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: tagflow_test
+          POSTGRES_PASSWORD: test-only-database-password
+          POSTGRES_DB: tagflow_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tagflow_test -d tagflow_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      POSTGRES_SERVER: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: tagflow_test
+      POSTGRES_PASSWORD: test-only-database-password
+      POSTGRES_DB: tagflow_test
+      SECRET_KEY: test-only-signing-key-with-32-characters
+      TAGFLOW_RUN_DB_TESTS: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: backend/requirements-dev.lock
+      - run: python -m pip install --require-hashes -r requirements-dev.lock
+        working-directory: backend
+      - run: ruff check .
+        working-directory: backend
+      - run: ruff format --check .
+        working-directory: backend
+      - run: alembic upgrade head
+        working-directory: backend
+      - run: pytest
+        working-directory: backend
