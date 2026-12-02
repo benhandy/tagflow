@@ -18,12 +18,18 @@ Follow the fresh install steps in [README.md](README.md). The supported runtimes
 
 ## Releases
 
-There are no versioned tags or releases yet. Keep upcoming changes under
-`[Unreleased]` in [CHANGELOG.md](CHANGELOG.md). When preparing a release, move
-those entries under a dated `X.Y.Z` heading, add a fresh `[Unreleased]` section,
-and create an annotated `vX.Y.Z` tag on a merged `main` commit after all required
-checks pass. Publish the matching GitHub Release using that changelog section.
-Do not move or recreate a published tag.
+Keep upcoming changes under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md). When
+preparing a release, move those entries under a dated `X.Y.Z` heading, add a
+fresh `[Unreleased]` section, and create an annotated `vX.Y.Z` tag on a merged
+`main` commit after all required checks pass. Publish the matching GitHub Release
+using that changelog section. Do not move or recreate a published tag.
+
+The `v0.1.0` release followed this process successfully: the changelog entry was
+prepared and reviewed through a pull request, all four required checks passed on
+the tagged `main` commit, and the GitHub release was marked as a pre-release.
+The Compose smoke check first hit a transient connection reset (curl exit 56);
+rerunning it passed. A separate follow-up will add a readiness wait to reduce
+that startup flake; reruns do not waive a required check.
 
 ## Before opening a pull request
 

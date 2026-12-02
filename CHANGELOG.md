@@ -4,6 +4,8 @@ All notable changes to Tagflow are documented here. This project follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Repository releases
 will use Semantic Versioning tags in the form `vMAJOR.MINOR.PATCH`.
 
+## [Unreleased]
+
 ## [0.1.0] - 2026-12-02
 
 This is an early pre-1.0.0 release; interfaces may change as the project evolves.
