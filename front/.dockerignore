@@ -5,3 +5,4 @@ dist/
 .vite/
 .git/
 npm-debug.log*
+coverage/

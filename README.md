@@ -53,6 +53,8 @@ The batch AI endpoint accepts 1–20 document UUIDs and is limited to 10 request
 
 Start the database and app. Compose reads credentials from that one backend env file; the backend container connects to the database service by its Compose name.
 
+Compose builds the production API and static frontend images. Rebuild after code changes with `docker compose --env-file backend/.env up --build`; use the local Node commands below for frontend hot reload. The frontend image defaults to `http://localhost:8000` for the API. Set `VITE_API_URL` in the shell before building for a non-local API origin, and configure the backend CORS origins to include the frontend origin.
+
 ```bash
 docker compose --env-file backend/.env up --build
 ```
