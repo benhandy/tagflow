@@ -192,10 +192,6 @@ async def get_project(
         "schema": project.schema or {},
     }
 
-@app.get("/config")
-def get_config():
-    return {"db_url": os.getenv("DATABASE_URL")}
-
 @app.get("/api/projects/{project_id}/documents")
 async def get_project_documents(
     project_id: str,
