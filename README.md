@@ -49,6 +49,8 @@ Put the generated value in `SECRET_KEY`. Set unique `TAGFLOW_SEED_ADMIN_PASSWORD
 
 The backend validates required settings before startup. Errors identify missing or invalid variable names without printing their values. Redis host and port are optional and default to localhost.
 
+The batch AI endpoint accepts 1–20 document UUIDs and is limited to 10 requests per minute per client IP by default (`AI_REQUESTS_PER_MINUTE`). The limiter is in memory for this single-process app; multi-worker deployments need shared rate-limit storage. Behind a reverse proxy, configure trusted client IP handling before relying on per-IP limits.
+
 Start the database and app. Compose reads credentials from that one backend env file; the backend container connects to the database service by its Compose name.
 
 ```bash

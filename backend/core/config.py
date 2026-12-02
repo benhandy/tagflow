@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     LOG_LEVEL: str = "INFO"
     MAX_UPLOAD_SIZE: int = 10 * 1024 * 1024
     ALLOWED_FILE_TYPES: list[str] = ["txt", "pdf", "doc", "docx"]
+    AI_REQUESTS_PER_MINUTE: int = Field(default=10, ge=1, le=1000)
 
     @field_validator("POSTGRES_SERVER", "POSTGRES_USER", "POSTGRES_DB", "REDIS_HOST")
     @classmethod

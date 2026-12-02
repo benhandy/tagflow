@@ -11,13 +11,20 @@ from models import User, Project, Document, Annotation
 from sqlalchemy import delete, select
 from uuid import UUID
 import uvicorn
-from typing import List
+from typing import Annotated, List
+from slowapi import Limiter
+from slowapi.errors import RateLimitExceeded
+from slowapi.util import get_remote_address
 from api.v1.api import api_router
 from api.health import router as health_router
 from core.config import settings
 from core.logging import setup_logging, logger
 from core.middleware import error_handler
-from core.errors import handle_http_exception, handle_validation_exception
+from core.errors import (
+    handle_http_exception,
+    handle_rate_limit_exception,
+    handle_validation_exception,
+)
 from core.logging import APIException
 from services.ai_annotation_service import AIAnnotationService, AIAnnotationError
 from core.deps import get_current_user
@@ -40,8 +47,11 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title=settings.PROJECT_NAME, version=settings.VERSION, lifespan=lifespan)
+limiter = Limiter(key_func=get_remote_address, storage_uri="memory://")
+app.state.limiter = limiter
 app.add_exception_handler(StarletteHTTPException, handle_http_exception)
 app.add_exception_handler(RequestValidationError, handle_validation_exception)
+app.add_exception_handler(RateLimitExceeded, handle_rate_limit_exception)
 
 # add CORS middleware
 app.add_middleware(
@@ -240,9 +250,11 @@ async def save_document_annotations(
 
 
 @app.post("/api/annotations/batch/{project_id}")
+@limiter.limit(f"{settings.AI_REQUESTS_PER_MINUTE}/minute")
 async def batch_annotate_documents(
     project_id: str,
-    document_ids: List[str] = Body(...),
+    request: Request,
+    document_ids: Annotated[list[UUID], Body(min_length=1, max_length=20)],
     model: str = "gpt-3.5-turbo",
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -272,7 +284,7 @@ async def batch_annotate_documents(
 
     result = await db.execute(
         select(Document).where(
-            Document.project_id == project_id,
+            Document.project_id == project_key,
             Document.id.in_(document_ids),
         )
     )
