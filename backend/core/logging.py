@@ -1,6 +1,4 @@
-import logging
 import sys
-from typing import Any
 from pathlib import Path
 from loguru import logger
 from core.config import settings
@@ -9,7 +7,7 @@ from core.config import settings
 def setup_logging() -> None:
     # Remove default logger
     logger.remove()
-    
+
     # Add console logger
     logger.add(
         sys.stdout,
@@ -17,7 +15,7 @@ def setup_logging() -> None:
         level=settings.LOG_LEVEL,
         colorize=True
     )
-    
+
     # Add file logger
     log_file = Path("logs/app.log")
     log_file.parent.mkdir(exist_ok=True)
@@ -40,4 +38,4 @@ class APIException(Exception):
         self.status_code = status_code
         self.detail = detail
         self.internal_code = internal_code
-        logger.error(f"APIException: {detail} (Code: {internal_code})") 
+        logger.error(f"APIException: {detail} (Code: {internal_code})")

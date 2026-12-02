@@ -1,64 +1,64 @@
-import os
-import sys
-from pathlib import Path
-import importlib
+"""Check local configuration and migration files without contacting services."""
 
-def check_environment():
-    required_files = [
-        '.env',
-        'main.py',
-        'models.py',
-        'database.py',
-        'alembic.ini',
-        'requirements.txt'
-    ]
-    
-    missing_files = []
-    for file in required_files:
-        if not Path(file).exists():
-            missing_files.append(file)
-    
-    if missing_files:
-        print("❌ Missing required files:", missing_files)
+from pathlib import Path
+
+
+def check_files() -> bool:
+    required = (
+        Path(".env"),
+        Path("main.py"),
+        Path("models/__init__.py"),
+        Path("database.py"),
+        Path("alembic.ini"),
+        Path("requirements.lock"),
+        Path("migrations/versions"),
+    )
+    missing = [str(path) for path in required if not path.exists()]
+    if missing:
+        print("Missing setup files: " + ", ".join(missing))
         return False
-    
-    print("✅ All required files present")
+    print("Required project files are present.")
     return True
 
-def check_database():
-    try:
-        from database import get_db
-        print("✅ Database configuration loaded")
-        return True
-    except Exception as e:
-        print("❌ Database configuration error:", str(e))
-        return False
 
-def check_models():
+def check_settings() -> bool:
     try:
-        from models import Base, Project, Document, Annotation
-        print("✅ Models loaded successfully")
-        return True
-    except Exception as e:
-        print("❌ Models error:", str(e))
-        return False
+        from core.config import settings
 
-def main():
-    print("🔍 Checking TagFlow setup...")
-    
-    checks = [
-        check_environment(),
-        check_database(),
-        check_models()
-    ]
-    
-    if all(checks):
-        print("\n✨ Setup looks good! You can now run:")
-        print("1. alembic upgrade head")
-        print("2. uvicorn main:app --reload --port 8001")
-    else:
-        print("\n❌ Please fix the above errors before continuing")
-        sys.exit(1)
+        _ = settings.SQLALCHEMY_DATABASE_URI
+    except Exception as error:
+        print(
+            f"Settings did not load ({type(error).__name__}). "
+            "Check backend/.env against backend/.env.example."
+        )
+        return False
+    print("Required settings are valid.")
+    return True
+
+
+def check_models() -> bool:
+    try:
+        from models import Base
+
+        tables = set(Base.metadata.tables)
+    except Exception as error:
+        print(f"Models did not load ({type(error).__name__}).")
+        return False
+    expected = {"users", "projects", "documents", "annotations"}
+    missing = sorted(expected - tables)
+    if missing:
+        print("Models are missing tables: " + ", ".join(missing))
+        return False
+    print("Database models are available.")
+    return True
+
+
+def main() -> None:
+    checks = (check_files(), check_settings(), check_models())
+    if not all(checks):
+        raise SystemExit(1)
+    print("Setup looks ready. Apply schema with: alembic upgrade head")
+
 
 if __name__ == "__main__":
-    main() 
+    main()

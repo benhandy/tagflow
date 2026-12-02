@@ -1,4 +1,4 @@
-from typing import List, Dict, Any, Optional
+from typing import Dict, Any
 from openai import AsyncOpenAI
 from models import Document, Project, Annotation
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -6,7 +6,6 @@ from sqlalchemy import select
 import json
 from enum import Enum
 import numpy as np
-from datetime import datetime
 from .prompt_templates import PromptManager, AnnotationType
 from services.openai_client import AIConfigurationError, get_openai_client
 
@@ -184,7 +183,7 @@ class AIAnnotationService:
         # Fetch recent annotation history
         recent_annotations = await db.execute(
             select(Annotation)
-            .where(Annotation.verified == True)
+            .where(Annotation.verified.is_(True))
             .order_by(Annotation.created_at.desc())
             .limit(1000)
         )

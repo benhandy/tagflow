@@ -1,3 +1,6 @@
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime
+
 from fastapi import FastAPI, HTTPException, Depends, Body, UploadFile, File, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -5,7 +8,6 @@ from pydantic import BaseModel
 from database import get_db
 from models import User, Project, Document, Annotation
 from sqlalchemy import delete, select
-from datetime import datetime
 from uuid import UUID
 import uvicorn
 from typing import List
@@ -24,10 +26,15 @@ from services.openai_client import (
 # setup logging
 setup_logging()
 
-app = FastAPI(
-    title=settings.PROJECT_NAME,
-    version=settings.VERSION
-)
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    logger.info("Starting up TagFlow API")
+    yield
+    await close_openai_client()
+    logger.info("Shutting down TagFlow API")
+
+
+app = FastAPI(title=settings.PROJECT_NAME, version=settings.VERSION, lifespan=lifespan)
 
 # add CORS middleware
 app.add_middleware(
@@ -49,26 +56,17 @@ class DocumentRequest(BaseModel):
     text: str
     project_id: str
 
-@app.on_event("startup")
-async def startup_event():
-    logger.info("Starting up TagFlow API")
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    await close_openai_client()
-    logger.info("Shutting down TagFlow API")
-
 @app.get("/")
 async def root():
     logger.info("Root endpoint accessed")
     return {
         "status": "online",
         "app": "TagFlow",
-        "time": datetime.utcnow().isoformat()
+        "time": datetime.now(UTC).isoformat()
     }
 
 @app.post("/api/annotate")
-async def annotate_document(
+async def annotate_text(
     request: DocumentRequest,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
@@ -136,8 +134,7 @@ async def create_project(
             name=project_data['name'],
             description=project_data.get('description', ''),
             schema=project_data.get('schema', default_schema),
-            created_at=datetime.utcnow(),
-            updated_at=datetime.utcnow()
+            created_by=current_user.id,
         )
         
         db.add(new_project)
@@ -372,7 +369,7 @@ async def test():
     return {
         "status": "ok",
         "message": "TagFlow API is working!",
-        "timestamp": datetime.utcnow().isoformat()
+        "timestamp": datetime.now(UTC).isoformat()
     }
 
 @app.post("/api/projects/{project_id}/documents/batch")
@@ -400,7 +397,7 @@ async def upload_documents(
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/documents/{document_id}/annotate")
-async def annotate_document(
+async def annotate_document_with_ai(
     document_id: str,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)

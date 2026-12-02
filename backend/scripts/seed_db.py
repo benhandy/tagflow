@@ -1,96 +1,96 @@
+"""Create or refresh synthetic local users and annotation data."""
+
 import asyncio
-import sys
 import os
-from pathlib import Path
 
-# Add the parent directory to Python path
-sys.path.append(str(Path(__file__).parent.parent))
+from sqlalchemy import select
 
-from sqlalchemy.ext.asyncio import AsyncSession
-from database import async_session
-from models import User, Project, Document  # Import from models package
-from datetime import datetime
-import uuid
-from utils.security import get_password_hash
+from core.security import get_password_hash
+from database import AsyncSessionLocal
+from models import Document, Project, User, UserRole
 
-async def seed_database():
-    try:
-        admin_password = os.getenv("TAGFLOW_SEED_ADMIN_PASSWORD")
-        annotator_password = os.getenv("TAGFLOW_SEED_ANNOTATOR_PASSWORD")
-        if not admin_password or not annotator_password:
-            raise RuntimeError(
-                "Set TAGFLOW_SEED_ADMIN_PASSWORD and TAGFLOW_SEED_ANNOTATOR_PASSWORD before seeding."
-            )
-        async with async_session() as session:
-            # Create admin user
-            admin_user = User(
-                id=uuid.uuid4(),
+SAMPLE_CONTENT = (
+    "Avery Lane works at Northstar Research in Providence, Rhode Island."
+)
+
+
+async def seed_database() -> None:
+    admin_password = os.getenv("TAGFLOW_SEED_ADMIN_PASSWORD")
+    annotator_password = os.getenv("TAGFLOW_SEED_ANNOTATOR_PASSWORD")
+    if not admin_password or not annotator_password:
+        raise RuntimeError(
+            "Set TAGFLOW_SEED_ADMIN_PASSWORD and "
+            "TAGFLOW_SEED_ANNOTATOR_PASSWORD before seeding."
+        )
+
+    async with AsyncSessionLocal() as session:
+        admin = await session.scalar(
+            select(User).where(User.email == "admin@tagflow.ai")
+        )
+        if admin is None:
+            admin = User(
                 email="admin@tagflow.ai",
-                name="Admin User",
-                role="ADMIN",
-                hashed_password=get_password_hash(admin_password)
+                name="Demo Admin",
+                role=UserRole.ADMIN,
+                hashed_password="",
             )
-            session.add(admin_user)
-            
-            # Create annotator user
+            session.add(admin)
+        admin.hashed_password = get_password_hash(admin_password)
+        admin.role = UserRole.ADMIN
+
+        annotator = await session.scalar(
+            select(User).where(User.email == "annotator@tagflow.ai")
+        )
+        if annotator is None:
             annotator = User(
-                id=uuid.uuid4(),
                 email="annotator@tagflow.ai",
-                name="Test Annotator",
-                role="ANNOTATOR",
-                hashed_password=get_password_hash(annotator_password)
+                name="Demo Annotator",
+                role=UserRole.ANNOTATOR,
+                hashed_password="",
             )
             session.add(annotator)
-            await session.flush()  # Flush to get the IDs
+        annotator.hashed_password = get_password_hash(annotator_password)
+        annotator.role = UserRole.ANNOTATOR
 
-            # Create sample project
+        await session.flush()
+
+        project = await session.scalar(
+            select(Project).where(Project.name == "Sample Project")
+        )
+        if project is None:
             project = Project(
-                id=uuid.uuid4(),
                 name="Sample Project",
-                description="A sample project for testing TagFlow",
-                schema={
-                    "labels": ["PERSON", "ORGANIZATION", "LOCATION"],
-                    "attributes": {
-                        "confidence": "float",
-                        "source": "string"
-                    }
-                },
-                created_by=admin_user.id
+                description="Synthetic data for trying Tagflow locally.",
+                schema={"type": "entity_recognition", "labels": [
+                    "PERSON", "ORGANIZATION", "LOCATION"
+                ]},
+                created_by=admin.id,
             )
             session.add(project)
             await session.flush()
 
-            # Create sample document
-            document = Document(
-                id=uuid.uuid4(),
-                project_id=project.id,
-                content="John Smith works at Apple Inc. in Cupertino, California.",
-                status="pending"
+        document = await session.scalar(
+            select(Document).where(
+                Document.project_id == project.id,
+                Document.content == SAMPLE_CONTENT,
             )
-            session.add(document)
+        )
+        if document is None:
+            session.add(
+                Document(
+                    project_id=project.id,
+                    content=SAMPLE_CONTENT,
+                    status="pending",
+                )
+            )
 
-            await session.commit()
-            print("✅ Database seeded successfully!")
-            
-            # Print created data
-            print("\nCreated Users:")
-            print(f"Admin: {admin_user.email}")
-            print(f"Annotator: {annotator.email}")
-            print(f"\nCreated Project: {project.name}")
-            print(f"Created Document ID: {document.id}")
+        await session.commit()
+    print("Synthetic users, project, and document are ready.")
 
-    except Exception as e:
-        print(f"❌ Error seeding database: {str(e)}")
-        raise
 
-def main():
-    try:
-        asyncio.run(seed_database())
-    except KeyboardInterrupt:
-        print("\nSeeding interrupted by user")
-    except Exception as e:
-        print(f"Failed to seed database: {str(e)}")
-        exit(1)
+def main() -> None:
+    asyncio.run(seed_database())
+
 
 if __name__ == "__main__":
     main()

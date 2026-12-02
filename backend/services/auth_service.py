@@ -1,7 +1,7 @@
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from models import User
+from models import User, UserRole
 from core.security import verify_password, get_password_hash
 from fastapi import HTTPException
 
@@ -26,16 +26,21 @@ class AuthService:
         existing_user = await self.get_user_by_email(email)
         if existing_user:
             raise HTTPException(status_code=400, detail="Email already registered")
-        
+
+        try:
+            user_role = UserRole(role.lower())
+        except ValueError as error:
+            raise HTTPException(status_code=400, detail="Unknown user role") from error
+
         # Create new user
         hashed_password = get_password_hash(password)
         user = User(
             email=email,
             hashed_password=hashed_password,
             name=name,
-            role=role
+            role=user_role
         )
         self.db.add(user)
         await self.db.commit()
         await self.db.refresh(user)
-        return user 
+        return user
