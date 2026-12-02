@@ -2,7 +2,9 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, Depends, Body, UploadFile, File, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from models import User, Project, Document, Annotation
@@ -15,6 +17,8 @@ from api.health import router as health_router
 from core.config import settings
 from core.logging import setup_logging, logger
 from core.middleware import error_handler
+from core.errors import handle_http_exception, handle_validation_exception
+from core.logging import APIException
 from services.ai_annotation_service import AIAnnotationService, AIAnnotationError
 from core.deps import get_current_user
 from services.openai_client import (
@@ -36,6 +40,8 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title=settings.PROJECT_NAME, version=settings.VERSION, lifespan=lifespan)
+app.add_exception_handler(StarletteHTTPException, handle_http_exception)
+app.add_exception_handler(RequestValidationError, handle_validation_exception)
 
 # add CORS middleware
 app.add_middleware(
@@ -258,7 +264,11 @@ async def batch_annotate_documents(
     try:
         get_openai_client()
     except AIConfigurationError as error:
-        raise HTTPException(status_code=503, detail=str(error)) from error
+        raise APIException(
+            status_code=503,
+            detail="AI suggestions are unavailable until OPENAI_API_KEY is configured.",
+            internal_code="ai_not_configured",
+        ) from error
 
     result = await db.execute(
         select(Document).where(

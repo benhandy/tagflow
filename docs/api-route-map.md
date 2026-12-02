@@ -20,6 +20,8 @@ The frontend request wrapper is `front/src/services/api.ts`; batch AI requests a
 
 Manual annotation works without an OpenAI key. The batch AI endpoint returns `503` when no key is configured.
 
+API errors use a consistent `{ "error": { "code", "message", "request_id", "details" } }` envelope. Server errors omit exception text, and validation details omit submitted values.
+
 ## Operational routes
 
 | Purpose | Method and path | Authentication | Behavior |

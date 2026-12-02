@@ -112,8 +112,16 @@ def test_openai_is_optional_until_an_ai_endpoint_is_used(monkeypatch) -> None:
 
 def test_data_routes_require_authentication_and_legacy_routes_are_removed() -> None:
     with TestClient(app) as client:
-        assert client.get("/config").status_code == 404
-        assert client.get("/api/projects").status_code == 401
+        not_found = client.get("/config")
+        assert not_found.status_code == 404
+        assert not_found.json()["error"]["code"] == "not_found"
+        unauthorized = client.get("/api/projects")
+        assert unauthorized.status_code == 401
+        assert unauthorized.json()["error"]["code"] == "unauthorized"
+        assert (
+            unauthorized.json()["error"]["request_id"]
+            == unauthorized.headers["X-Request-ID"]
+        )
         assert client.post("/api/annotate", json={}).status_code == 404
         assert client.post("/api/documents/example/annotate").status_code == 404
         assert client.get("/api/projects/example/stats").status_code == 404

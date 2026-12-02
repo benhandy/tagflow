@@ -81,6 +81,10 @@ def test_signup_manual_annotation_and_mocked_ai_work_without_provider_key(
             params={"model": "gpt-3.5-turbo"},
         )
         assert ai_result.status_code == 503
+        ai_error = ai_result.json()["error"]
+        assert ai_error["code"] == "ai_not_configured"
+        assert "OPENAI_API_KEY" in ai_error["message"]
+        assert ai_error["request_id"] == ai_result.headers["X-Request-ID"]
 
         class FakeCompletions:
             async def create(self, **_kwargs):
