@@ -17,7 +17,15 @@ Please report security issues privately through [GitHub's private vulnerability 
 
 ## Compensating controls for old history
 
-Assume every credential that appeared in the reachable old commit is burned. Keep it revoked or rotated; never restore an old value to a template or deployment. Review database, identity, and provider activity wherever those values could have been used. Gitleaks now scans staged commits and pull requests, while secret scanning and push protection remain enabled. These checks reduce future exposure but cannot purge the old commit or prove that no clone exists.
+Assume every credential that appeared in the reachable old commit is burned. Use this rotation checklist wherever a value could have been used:
+
+- Revoke the exposed OpenAI key; replace any database password on every database that may have accepted it.
+- Replace the JWT signing key on every running app; invalidate sessions signed with the previous key.
+- Reset or remove seed accounts if the old seed script ran against a shared or deployed database.
+- Review authentication and provider usage logs for activity after exposure; record when no such service or logs exist.
+- Keep old values out of templates and deployments. Gitleaks scans staged changes and pull requests; GitHub secret scanning and push protection remain enabled.
+
+**Accepted risk:** the old commit remains reachable by hash, and existing clones or caches may retain it. We will not contact GitHub Support. Treat the old tree as public; these controls reduce future exposure but cannot purge it or prove that no clone exists.
 
 ## Public history status (checked 2026-12-02)
 
