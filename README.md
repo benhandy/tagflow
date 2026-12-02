@@ -46,6 +46,8 @@ python -c 'import secrets; print(secrets.token_urlsafe(32))'
 
 Put the generated value in `SECRET_KEY`. Set unique `TAGFLOW_SEED_ADMIN_PASSWORD` and `TAGFLOW_SEED_ANNOTATOR_PASSWORD` values in the same file. Leave `OPENAI_API_KEY` empty to try manual annotation without AI.
 
+The backend validates required settings before startup. Errors identify missing or invalid variable names without printing their values. Redis host and port are optional and default to localhost.
+
 Start the database and app. Compose reads credentials from that one backend env file; the backend container connects to the database service by its Compose name.
 
 ```bash
