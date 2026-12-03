@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BatchAnnotationPanel } from '../components/BatchAnnotationPanel';
+import { DocumentUploadForm } from '../components/DocumentUploadForm';
 import { SelectableDocument } from '../components/SelectableDocument';
 import { Alert } from '../design-system/components/Alert';
 import { Card } from '../design-system/components/Card';
@@ -115,6 +116,8 @@ export const ProjectView: React.FC = () => {
               projectId={projectId}
               onComplete={refreshProject}
             />
+
+            <DocumentUploadForm projectId={projectId} />
 
             {documents.length === 0 ? (
               <Card className="p-6">

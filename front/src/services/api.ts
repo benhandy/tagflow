@@ -100,6 +100,16 @@ export class ApiClient {
       .then((res) => res.data);
   }
 
+  async uploadTextDocument(projectId: string, file: File) {
+    const formData = new FormData();
+    formData.append('file', file, file.name);
+    return this.api
+      .post(`/api/projects/${projectId}/documents`, formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      .then((res) => res.data);
+  }
+
   // Annotation endpoints
   async getDocumentAnnotations(documentId: string) {
     return this.api
