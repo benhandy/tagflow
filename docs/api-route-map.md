@@ -14,6 +14,7 @@ CI compares every active `/api/` route with this document.
 | Create project | `POST /api/projects` | Bearer token | `backend/main.py` |
 | Read project | `GET /api/projects/{project_id}` | Bearer token | `backend/main.py` |
 | List project documents | `GET /api/projects/{project_id}/documents` | Bearer token | `backend/main.py` |
+| Upload one text document | `POST /api/projects/{project_id}/documents` (multipart `file`; UTF-8 `.txt`, max 1 MiB) | Bearer token | `backend/main.py` |
 | Upload documents | `POST /api/projects/{project_id}/documents/batch` (multipart `files`) | Bearer token | `backend/main.py` |
 | Read document | `GET /api/documents/{document_id}` | Bearer token | `backend/main.py` |
 | Read annotations | `GET /api/documents/{document_id}/annotations` | Bearer token | `backend/main.py` |

@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+import unicodedata
+from urllib.parse import unquote
 
 from fastapi import FastAPI, HTTPException, Depends, Body, UploadFile, File, Request
 from fastapi.exceptions import RequestValidationError
@@ -36,6 +38,8 @@ from services.openai_client import (
 )
 
 MAX_PROJECT_NAME_LENGTH = 100
+MAX_TEXT_UPLOAD_BYTES = 1024 * 1024
+ALLOWED_TEXT_UPLOAD_CONTENT_TYPES = {"text/plain", "application/octet-stream"}
 
 
 def _visible_projects_to(current_user: User):
@@ -218,6 +222,7 @@ async def get_project_documents(
     return [
         {
             "id": str(doc.id),
+            "filename": doc.filename,
             "content": doc.content,
             "metadata": {
                 "status": "annotated" if doc.id in annotated_ids else "pending"
@@ -239,6 +244,7 @@ async def get_document(
     return {
         "id": str(document.id),
         "project_id": str(document.project_id),
+        "filename": document.filename,
         "content": document.content,
     }
 
@@ -379,6 +385,87 @@ async def update_document(
     document.content = content
     await db.commit()
     return {"message": "Document updated successfully"}
+
+
+@app.post("/api/projects/{project_id}/documents", status_code=201)
+async def upload_text_document(
+    project_id: UUID,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    project = await db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            _visible_projects_to(current_user),
+        )
+    )
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+
+    try:
+        incoming_filename = unquote(file.filename or "", errors="strict")
+    except UnicodeDecodeError as error:
+        raise APIException(
+            status_code=422,
+            detail="Filename must be valid UTF-8.",
+            internal_code="upload_filename_invalid",
+        ) from error
+    filename = unicodedata.normalize("NFC", incoming_filename.strip())
+    if (
+        not filename
+        or "/" in filename
+        or "\\" in filename
+        or any(unicodedata.category(char) == "Cc" for char in filename)
+    ):
+        raise APIException(
+            status_code=422,
+            detail="Filename must not contain path separators or control characters.",
+            internal_code="upload_filename_invalid",
+        )
+
+    media_type = (file.content_type or "").split(";", 1)[0].strip().lower()
+    if (
+        not filename.lower().endswith(".txt")
+        or media_type not in ALLOWED_TEXT_UPLOAD_CONTENT_TYPES
+    ):
+        raise APIException(
+            status_code=415,
+            detail="Upload a .txt file with a plain-text content type.",
+            internal_code="upload_file_type_invalid",
+        )
+
+    content_bytes = await file.read(MAX_TEXT_UPLOAD_BYTES + 1)
+    if len(content_bytes) > MAX_TEXT_UPLOAD_BYTES:
+        raise APIException(
+            status_code=413,
+            detail="Text files must be 1 MiB or smaller.",
+            internal_code="upload_file_too_large",
+        )
+    try:
+        content = content_bytes.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise APIException(
+            status_code=422,
+            detail="Text file must be valid UTF-8.",
+            internal_code="upload_file_invalid_utf8",
+        ) from error
+
+    document = Document(
+        project_id=project.id,
+        filename=filename,
+        content=content,
+        status="pending",
+    )
+    db.add(document)
+    await db.commit()
+    await db.refresh(document)
+    return {
+        "id": str(document.id),
+        "project_id": str(document.project_id),
+        "filename": document.filename,
+        "status": document.status,
+    }
 
 
 @app.post("/api/projects/{project_id}/documents/batch")

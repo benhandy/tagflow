@@ -92,6 +92,8 @@ SECRET_KEY=test-only-signing-key-with-32-characters \\
 .venv/bin/pytest tests/test_manual_annotation_flow.py
 ```
 
+The nullable `documents.filename` migration is additive; downgrading it drops filenames saved after it was applied.
+
 Never point integration tests at a database with useful data. The target does not delete or reset the test database; use it only for disposable synthetic test data.
 
 ## Application data inspection
