@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert } from '../design-system/components/Alert';
+import { Button } from '../design-system/components/Button';
 import { LoadingSpinner } from '../design-system/components/LoadingSpinner';
 import { Typography } from '../design-system/components/Typography';
 import { apiClient } from '../services/api';
+import { downloadProjectAnnotations } from '../services/annotationCsv';
 import type { ProjectAnnotations } from '../types/annotation';
 
 type LoadResult =
@@ -45,6 +47,16 @@ export function ProjectAnnotationsView() {
       ) : (
         <>
           <Typography variant="body2">{result.projectName}</Typography>
+          {result.data.annotations.length > 0 && (
+            <Button
+              type="button"
+              onClick={() =>
+                downloadProjectAnnotations(projectId, result.data.annotations)
+              }
+            >
+              Download project CSV
+            </Button>
+          )}
           {result.data.skipped > 0 && (
             <Alert
               variant="warning"
