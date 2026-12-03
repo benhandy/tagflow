@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from openai import AuthenticationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from models import User, UserRole, Project, Document, Annotation
@@ -40,6 +41,14 @@ from services.openai_client import (
 MAX_PROJECT_NAME_LENGTH = 100
 MAX_TEXT_UPLOAD_BYTES = 1024 * 1024
 ALLOWED_TEXT_UPLOAD_CONTENT_TYPES = {"text/plain", "application/octet-stream"}
+
+
+class SavedSpan(BaseModel):
+    text: str
+    label: str
+    start: int = Field(strict=True, ge=0)
+    end: int = Field(strict=True, gt=0)
+    confidence: float = Field(ge=0, le=1)
 
 
 def _visible_projects_to(current_user: User):
@@ -223,6 +232,52 @@ async def get_project(
         "description": project.description,
         "schema": project.schema or {},
     }
+
+
+@app.get("/api/projects/{project_id}/annotations")
+async def get_project_annotations(
+    project_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    project = await _require_visible_project(db, project_id, current_user)
+    records = await db.execute(
+        select(Annotation, Document.filename)
+        .join(Document, Annotation.document_id == Document.id)
+        .where(Document.project_id == project.id, Annotation.model_version == "manual")
+        .order_by(Document.filename, Document.id, Annotation.created_at, Annotation.id)
+    )
+    annotations = []
+    skipped = 0
+    for record, filename in records:
+        if not isinstance(record.content, list):
+            skipped += 1
+            continue
+        saved_at = record.created_at.replace(tzinfo=UTC) if record.created_at else None
+        for index, value in enumerate(record.content):
+            try:
+                span = SavedSpan.model_validate(value)
+            except ValidationError:
+                skipped += 1
+                continue
+            if span.end <= span.start:
+                skipped += 1
+                continue
+            annotations.append(
+                {
+                    "id": f"{record.id}:{index}",
+                    "document_id": record.document_id,
+                    "document_name": filename,
+                    "excerpt": span.text,
+                    "label": span.label,
+                    "start": span.start,
+                    "end": span.end,
+                    "confidence": span.confidence,
+                    "source": "manual",
+                    "saved_at": saved_at,
+                }
+            )
+    return {"annotations": annotations, "skipped": skipped}
 
 
 @app.get("/api/projects/{project_id}/documents")

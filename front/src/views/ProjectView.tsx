@@ -129,6 +129,12 @@ export const ProjectView: React.FC = () => {
               <Typography variant="caption">
                 {project.schema?.type || 'Annotation project'}
               </Typography>
+              <Link
+                to={`/projects/${projectId}/annotations`}
+                className="text-link hover:text-link-hover"
+              >
+                View project annotations
+              </Link>
             </div>
 
             {documents.length > 0 && (
