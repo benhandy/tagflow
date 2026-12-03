@@ -5,6 +5,7 @@ import { Typography } from '../design-system/components/Typography';
 
 interface SelectableDocumentProps {
   id: string;
+  filename?: string | null;
   content: string;
   status: string;
   onClick?: () => void;
@@ -12,12 +13,14 @@ interface SelectableDocumentProps {
 
 export const SelectableDocument: React.FC<SelectableDocumentProps> = ({
   id,
+  filename,
   content,
   status,
   onClick,
 }) => {
   const { isSelected, addDocument, removeDocument } = useBatchAnnotation();
   const selected = isSelected(id);
+  const displayName = filename?.trim() || `Document ${id.slice(0, 8)}`;
 
   const handleSelectionChange = () => {
     if (selected) {
@@ -46,8 +49,11 @@ export const SelectableDocument: React.FC<SelectableDocumentProps> = ({
           type="button"
           className="flex-1 text-left"
           onClick={onClick}
-          aria-label="Open document for annotation"
+          aria-label={`Open ${displayName} for annotation`}
         >
+          <Typography variant="body2" className="mb-1 font-medium">
+            {displayName}
+          </Typography>
           <Typography variant="body1" className="mb-2">
             {content.substring(0, 100)}
             {content.length > 100 ? '…' : ''}
