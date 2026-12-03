@@ -51,6 +51,19 @@ class SavedSpan(BaseModel):
     confidence: float = Field(ge=0, le=1)
 
 
+def _read_source_span(value: object, source_utf16: bytes) -> SavedSpan | None:
+    try:
+        span = SavedSpan.model_validate(value)
+        excerpt_utf16 = span.text.encode("utf-16-le")
+    except (ValidationError, UnicodeEncodeError):
+        return None
+    if span.end <= span.start or 2 * span.end > len(source_utf16):
+        return None
+    if source_utf16[2 * span.start : 2 * span.end] != excerpt_utf16:
+        return None
+    return span
+
+
 def _visible_projects_to(current_user: User):
     if current_user.role == UserRole.ADMIN:
         return true()
@@ -80,17 +93,20 @@ async def _require_visible_project(
 
 
 async def _require_visible_document(
-    db: AsyncSession, document_id: str, current_user: User
+    db: AsyncSession, document_id: str, current_user: User, *, for_update: bool = False
 ) -> Document:
     try:
         document_key = UUID(document_id)
     except ValueError:
         raise HTTPException(status_code=404, detail="Document not found") from None
-    document = await db.scalar(
+    query = (
         select(Document)
         .join(Project, Document.project_id == Project.id)
         .where(Document.id == document_key, _visible_projects_to(current_user))
     )
+    if for_update:
+        query = query.with_for_update(of=Document)
+    document = await db.scalar(query)
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
     return document
@@ -242,25 +258,22 @@ async def get_project_annotations(
 ):
     project = await _require_visible_project(db, project_id, current_user)
     records = await db.execute(
-        select(Annotation, Document.filename)
+        select(Annotation, Document.filename, Document.content)
         .join(Document, Annotation.document_id == Document.id)
         .where(Document.project_id == project.id, Annotation.model_version == "manual")
         .order_by(Document.filename, Document.id, Annotation.created_at, Annotation.id)
     )
     annotations = []
     skipped = 0
-    for record, filename in records:
+    for record, filename, source in records:
         if not isinstance(record.content, list):
             skipped += 1
             continue
         saved_at = record.created_at.replace(tzinfo=UTC) if record.created_at else None
+        source_utf16 = source.encode("utf-16-le")
         for index, value in enumerate(record.content):
-            try:
-                span = SavedSpan.model_validate(value)
-            except ValidationError:
-                skipped += 1
-                continue
-            if span.end <= span.start:
+            span = _read_source_span(value, source_utf16)
+            if span is None:
                 skipped += 1
                 continue
             annotations.append(
@@ -359,7 +372,28 @@ async def save_document_annotations(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    document = await _require_visible_document(db, document_id, current_user)
+    document = await _require_visible_document(
+        db, document_id, current_user, for_update=True
+    )
+    source_utf16 = document.content.encode("utf-16-le")
+    spans = []
+    for value in annotations:
+        span = _read_source_span(value, source_utf16)
+        if span is None:
+            raise APIException(
+                status_code=422,
+                detail="An annotation has invalid offsets or does not match the document.",
+                internal_code="annotation_span_invalid",
+            )
+        spans.append(span)
+    ordered_spans = sorted(spans, key=lambda span: span.start)
+    for previous, current in zip(ordered_spans, ordered_spans[1:]):
+        if current.start < previous.end:
+            raise APIException(
+                status_code=422,
+                detail="Annotations must not overlap.",
+                internal_code="annotation_overlap",
+            )
 
     await db.execute(
         delete(Annotation).where(
