@@ -4,6 +4,7 @@ import { DocumentAnnotator } from '../components/DocumentAnnotator';
 import { Alert } from '../design-system/components/Alert';
 import { LoadingSpinner } from '../design-system/components/LoadingSpinner';
 import { apiClient } from '../services/api';
+import { AiSuggestions } from '../components/AiSuggestions';
 
 interface DocumentRecord {
   id: string;
@@ -15,7 +16,9 @@ interface ProjectRecord {
 }
 
 interface AnnotationRecord {
+  id: string;
   content: unknown;
+  source: 'manual' | 'ai';
 }
 
 interface SpanAnnotation {
@@ -35,6 +38,7 @@ export const DocumentAnnotationView: React.FC = () => {
   const [document, setDocument] = useState<DocumentRecord | null>(null);
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [annotations, setAnnotations] = useState<SpanAnnotation[]>([]);
+  const [suggestions, setSuggestions] = useState<AnnotationRecord[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(
     null,
@@ -56,9 +60,12 @@ export const DocumentAnnotationView: React.FC = () => {
         const rows = annotationResults as AnnotationRecord[];
         setAnnotations(
           rows.flatMap((row) =>
-            Array.isArray(row.content) ? (row.content as SpanAnnotation[]) : [],
+            row.source === 'manual' && Array.isArray(row.content)
+              ? (row.content as SpanAnnotation[])
+              : [],
           ),
         );
+        setSuggestions(rows.filter((row) => row.source === 'ai'));
       })
       .catch(() => {
         if (active) {
@@ -117,6 +124,7 @@ export const DocumentAnnotationView: React.FC = () => {
         }}
         onSave={saveAnnotations}
       />
+      {suggestions.length > 0 && <AiSuggestions suggestions={suggestions} />}
     </section>
   );
 };

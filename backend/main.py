@@ -239,7 +239,8 @@ async def get_project_documents(
     if document_ids:
         annotation_result = await db.execute(
             select(Annotation.document_id).where(
-                Annotation.document_id.in_(document_ids)
+                Annotation.document_id.in_(document_ids),
+                Annotation.model_version == "manual",
             )
         )
         annotated_ids = set(annotation_result.scalars().all())
@@ -282,7 +283,18 @@ async def get_document_annotations(
         select(Annotation).where(Annotation.document_id == document.id)
     )
     annotations = result.scalars().all()
-    return [{"id": ann.id, "content": ann.content} for ann in annotations]
+    return [
+        {
+            "id": ann.id,
+            "content": ann.content,
+            "source": "manual" if ann.model_version == "manual" else "ai",
+            "verified": bool(ann.verified),
+            "created_at": ann.created_at.replace(tzinfo=UTC)
+            if ann.created_at
+            else None,
+        }
+        for ann in annotations
+    ]
 
 
 @app.put("/api/documents/{document_id}/annotations")

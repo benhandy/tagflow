@@ -23,6 +23,8 @@ CI compares every active `/api/` route with this document.
 
 Manual annotation works without an OpenAI key. The batch AI endpoint returns `503` when no key is configured.
 
+Document annotation records include `source` (`manual` or `ai`), `verified` (the stored verification flag), and `created_at` (UTC record time). Document status is `annotated` when a manual save exists. AI suggestions are listed separately in the annotator.
+
 API errors use a consistent `{ "error": { "code", "message", "request_id", "details" } }` envelope. Server errors omit exception text, and validation details omit submitted values.
 
 Batch AI requests are rate-limited per client IP. The limiter is process-local; use shared storage before running multiple API workers. Configure trusted client IP handling before deploying behind a reverse proxy.
