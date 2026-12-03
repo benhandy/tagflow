@@ -54,6 +54,80 @@ def dispose_async_engine_between_test_client_loops():
     os.getenv("TAGFLOW_RUN_DB_TESTS") != "1",
     reason="requires the isolated PostgreSQL test database",
 )
+def test_annotation_save_is_source_checked_and_atomic() -> None:
+    with TestClient(app) as client:
+        signup = client.post(
+            "/api/v1/auth/signup",
+            json={
+                "email": f"span-review-{uuid.uuid4().hex}@example.test",
+                "password": "temporary-test-password",
+                "name": "Span Reviewer",
+            },
+        )
+        assert signup.status_code == 200
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        project = client.post(
+            "/api/projects", headers=headers, json={"name": "Span validation"}
+        )
+        assert project.status_code == 200
+        project_id = project.json()["id"]
+        document = client.post(
+            f"/api/projects/{project_id}/documents",
+            headers=headers,
+            files={"file": ("unicode.txt", "😀ab old".encode(), "text/plain")},
+        )
+        assert document.status_code == 201
+        document_path = f"/api/documents/{document.json()['id']}"
+        annotations_path = f"{document_path}/annotations"
+        dataset_path = f"/api/projects/{project_id}/annotations"
+
+        def span(excerpt: str, start: int, end: int) -> dict:
+            return {
+                "text": excerpt,
+                "label": "Example",
+                "start": start,
+                "end": end,
+                "confidence": 1,
+            }
+
+        # The emoji takes two UTF-16 code units. These first two spans are adjacent.
+        initial = [span("a", 2, 3), span("b", 3, 4), span("old", 5, 8)]
+        accepted = client.put(annotations_path, headers=headers, json=initial)
+        assert accepted.status_code == 200
+        before = client.get(annotations_path, headers=headers).json()
+        assert [row["content"] for row in before] == [initial]
+
+        for candidate, code in (
+            ([initial[0], span("b", 2, 3)], "annotation_span_invalid"),
+            ([initial[0], span("old", 5, 9)], "annotation_span_invalid"),
+            ([span("a", 1, 2)], "annotation_span_invalid"),
+            ([span("ab", 2, 4), span("b ", 3, 5)], "annotation_overlap"),
+            ([span("ab", 2, 4), span("b", 3, 4)], "annotation_overlap"),
+        ):
+            rejected = client.put(annotations_path, headers=headers, json=candidate)
+            assert rejected.status_code == 422
+            assert rejected.json()["error"]["code"] == code
+            assert client.get(annotations_path, headers=headers).json() == before
+
+        # Changing this synthetic document makes one saved span stale.
+        changed = client.put(
+            document_path, headers=headers, params={"content": "😀ab new"}
+        )
+        assert changed.status_code == 200
+        dataset = client.get(dataset_path, headers=headers)
+        assert dataset.status_code == 200
+        assert dataset.json()["skipped"] == 1
+        assert [
+            (row["excerpt"], row["start"], row["end"])
+            for row in dataset.json()["annotations"]
+        ] == [("a", 2, 3), ("b", 3, 4)]
+        assert client.get(annotations_path, headers=headers).json() == before
+
+
+@pytest.mark.skipif(
+    os.getenv("TAGFLOW_RUN_DB_TESTS") != "1",
+    reason="requires the isolated PostgreSQL test database",
+)
 def test_project_creation_validation_and_ownership() -> None:
     password = "temporary-test-password"
 
