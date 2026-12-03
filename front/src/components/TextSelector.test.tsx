@@ -9,7 +9,9 @@ describe('TextSelector', () => {
     const { container } = render(
       <TextSelector
         content="abc def ghi"
-        highlights={[{ start: 4, end: 7, label: 'WORD', confidence: 0.9 }]}
+        highlights={[
+          { start: 4, end: 7, text: 'def', label: 'WORD', confidence: 0.9 },
+        ]}
         onSelection={onSelection}
       />,
     );
