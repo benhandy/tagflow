@@ -14,8 +14,8 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
   const projectName = `Playwright walkthrough ${Date.now()}`;
 
   await page.goto('/login');
-  await page.locator('input[type="email"]').fill('annotator@tagflow.ai');
-  await page.locator('input[type="password"]').fill(password);
+  await page.getByLabel('Email').fill('annotator@tagflow.ai');
+  await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/\/projects\/?$/);
 

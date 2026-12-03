@@ -63,7 +63,6 @@ export const ProjectCreateView: React.FC = () => {
             id="project-name"
             name="name"
             label="Project name"
-            aria-label="Project name"
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={100}

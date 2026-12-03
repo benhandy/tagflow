@@ -35,6 +35,24 @@ def test_secret_key_is_required_and_rejects_placeholders(monkeypatch) -> None:
         )
 
 
+def test_default_cors_origins_include_common_ipv4_loopback_ports(monkeypatch) -> None:
+    monkeypatch.delenv("BACKEND_CORS_ORIGINS", raising=False)
+    configured = Settings(
+        _env_file=None,
+        SECRET_KEY="test-only-signing-key-with-32-characters",
+        POSTGRES_SERVER="localhost",
+        POSTGRES_USER="tagflow_test",
+        POSTGRES_PASSWORD="test-only-password",
+        POSTGRES_DB="tagflow_test",
+    )
+
+    assert {
+        "http://127.0.0.1:3000",
+        "http://127.0.0.1:3001",
+        "http://127.0.0.1:8080",
+    }.issubset(configured.BACKEND_CORS_ORIGINS)
+
+
 def test_startup_config_error_lists_missing_variables_without_values(
     monkeypatch, tmp_path
 ) -> None:

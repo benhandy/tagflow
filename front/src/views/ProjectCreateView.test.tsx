@@ -39,7 +39,7 @@ describe('ProjectCreateView', () => {
     });
     renderProjectCreateView();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Project name' }), {
+    fireEvent.change(screen.getByLabelText('Project name'), {
       target: { value: '  Reading queue  ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
@@ -63,7 +63,7 @@ describe('ProjectCreateView', () => {
     });
     renderProjectCreateView();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Project name' }), {
+    fireEvent.change(screen.getByLabelText('Project name'), {
       target: { value: 'Example' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
