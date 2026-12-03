@@ -17,8 +17,16 @@ body {
     BlinkMacSystemFont,
     'Segoe UI',
     sans-serif;
-  color: #1e293b;
-  background: #f8fafc;
+  color: #111111;
+  background: #ffffff;
+}
+
+a {
+  color: #0066cc;
+}
+
+a:hover {
+  color: #004c99;
 }
 
 button,

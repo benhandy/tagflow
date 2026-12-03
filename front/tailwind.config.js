@@ -4,16 +4,20 @@ module.exports = {
     extend: {
       colors: {
         primary: {
-          main: '#3B82F6',
-          light: '#BFDBFE',
-          dark: '#2563EB',
+          main: '#111111',
+          light: '#F5F5F5',
+          dark: '#333333',
+        },
+        link: {
+          DEFAULT: '#0066CC',
+          hover: '#004C99',
         },
         neutral: {
-          background: '#FAFAFA',
-          border: '#F1F5F9',
+          background: '#FFFFFF',
+          border: '#E5E5E5',
           text: {
-            primary: '#1E293B',
-            secondary: '#64748B',
+            primary: '#111111',
+            secondary: '#555555',
           }
         },
         feedback: {

@@ -100,7 +100,7 @@ export const ProjectView: React.FC = () => {
   return (
     <BatchAnnotationProvider>
       <section className="mx-auto max-w-5xl space-y-6 p-6">
-        <Link to="/projects" className="text-primary-main">
+        <Link to="/projects" className="text-link hover:text-link-hover">
           ← All projects
         </Link>
         {error && (
