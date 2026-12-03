@@ -117,6 +117,7 @@ The database-backed onboarding test is skipped unless `TAGFLOW_RUN_DB_TESTS=1` i
 - Bundle analysis and performance budgets are intentionally skipped at this stage; the app is small and has no established performance baseline.
 - Browser-based visual and end-to-end tests are deferred until a browser runner is available in CI. The current frontend tests do not replace browser coverage.
 - Docker was unavailable in the maintainer's local environment during this maintenance work, so Compose was not run locally. GitHub Actions builds and starts the full Compose stack, checks readiness, and runs its smoke flow.
+- The README walkthrough is CI-exercised via Compose, not manually browser-verified.
 
 ## Project structure
 
