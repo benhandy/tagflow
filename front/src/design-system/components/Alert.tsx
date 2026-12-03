@@ -40,6 +40,7 @@ export const Alert: React.FC<AlertProps> = ({ variant, message, onClose }) => {
   return (
     <div
       role={variant === 'error' ? 'alert' : 'status'}
+      tabIndex={variant === 'error' ? 0 : undefined}
       style={{
         padding: '1rem',
         borderRadius: '0.5rem',
@@ -54,7 +55,9 @@ export const Alert: React.FC<AlertProps> = ({ variant, message, onClose }) => {
       <span>{message}</span>
       {onClose && (
         <button
+          type="button"
           onClick={onClose}
+          aria-label="Dismiss alert"
           style={{
             background: 'none',
             border: 'none',

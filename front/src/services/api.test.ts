@@ -32,4 +32,29 @@ describe('ApiClient authentication', () => {
 
     expect(authorization).toBe('Bearer test-session-token');
   });
+
+  it('sends one document using the dedicated multipart upload endpoint', async () => {
+    const file = new File(['short text'], 'note.txt', { type: 'text/plain' });
+    let requestUrl: string | undefined;
+    let submittedFile: FormDataEntryValue | null = null;
+
+    instance.defaults.adapter = async (config) => {
+      requestUrl = config.url;
+      submittedFile = (config.data as FormData).get('file');
+      return {
+        data: { id: 'new-document' },
+        status: 201,
+        statusText: 'Created',
+        headers: {},
+        config,
+      };
+    };
+
+    const response = await apiClient.uploadTextDocument('project-id', file);
+
+    expect(requestUrl).toBe('/api/projects/project-id/documents');
+    expect(submittedFile).toBeInstanceOf(File);
+    expect((submittedFile as File).name).toBe(file.name);
+    expect(response).toEqual({ id: 'new-document' });
+  });
 });
