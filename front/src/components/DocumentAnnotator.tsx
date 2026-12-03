@@ -66,6 +66,9 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
     }
   };
 
+  const annotationRowClasses =
+    'flex min-h-[5rem] flex-wrap items-center justify-between gap-3 rounded bg-gray-50 p-2 sm:min-h-[3.5rem]';
+
   return (
     <Card className="p-6 space-y-6">
       <div className="flex justify-between items-center">
@@ -108,37 +111,50 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
           Annotations ({annotations.length})
         </Typography>
         <div className="space-y-2">
-          {annotations.map((ann, index) => (
+          {annotations.length === 0 && !loading && !error ? (
             <div
-              key={index}
-              className="flex flex-wrap items-center justify-between gap-3 p-2 bg-gray-50 rounded"
+              className={annotationRowClasses}
+              role="status"
+              aria-live="polite"
             >
               <div className="min-w-0 flex-1">
-                <Typography variant="body2" className="font-medium">
-                  {ann.label}
+                <Typography variant="body2">
+                  Select text, choose a label, then select Save Annotations.
                 </Typography>
-                <Typography variant="caption">"{ann.text}"</Typography>
               </div>
-              <Typography variant="caption">
-                {Math.round(ann.confidence * 100)}% confident
-              </Typography>
-              <Button
-                type="button"
-                variant="secondary"
-                size="small"
-                disabled={loading}
-                aria-label={`Remove ${ann.label} annotation for ${ann.text}`}
-                onClick={() => {
-                  setAnnotations((current) =>
-                    current.filter((_, currentIndex) => currentIndex !== index),
-                  );
-                  setHasUnsavedChanges(true);
-                }}
-              >
-                Remove
-              </Button>
             </div>
-          ))}
+          ) : (
+            annotations.map((ann, index) => (
+              <div key={index} className={annotationRowClasses}>
+                <div className="min-w-0 flex-1">
+                  <Typography variant="body2" className="font-medium">
+                    {ann.label}
+                  </Typography>
+                  <Typography variant="caption">"{ann.text}"</Typography>
+                </div>
+                <Typography variant="caption">
+                  {Math.round(ann.confidence * 100)}% confident
+                </Typography>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="small"
+                  disabled={loading}
+                  aria-label={`Remove ${ann.label} annotation for ${ann.text}`}
+                  onClick={() => {
+                    setAnnotations((current) =>
+                      current.filter(
+                        (_, currentIndex) => currentIndex !== index,
+                      ),
+                    );
+                    setHasUnsavedChanges(true);
+                  }}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))
+          )}
         </div>
       </div>
     </Card>
