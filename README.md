@@ -32,34 +32,42 @@ flowchart LR
 
 ## Requirements
 
-- Python 3.13
-- Node.js 24
-- PostgreSQL 16, or Docker Compose
-- OpenAI API key only for AI suggestions
+- Docker Desktop on macOS or Windows, or Docker Engine with the Docker Compose plugin v2.17 or newer on Linux. See [Docker installation](https://docs.docker.com/get-started/get-docker/) and [Compose installation](https://docs.docker.com/compose/install/).
+- Make and OpenSSL for the Compose walkthrough. On Windows, run the commands from WSL 2 with Docker Desktop integration enabled.
+- Ports 3000, 5432, and 8000 available on your machine.
+- Python 3.13, Node.js 24, and PostgreSQL 16 only when running without Docker Compose.
+- OpenAI API key only for AI suggestions; manual annotation works without one.
 
 ## First five minutes: annotate a sample document
 
-This walkthrough needs Docker Compose v2 and Make. It does not need local Python, Node.js, PostgreSQL, or an OpenAI key. The first image build can take longer than five minutes.
+From a terminal, clone the repository and enter its directory:
 
-1. Create your local settings file:
+```bash
+git clone https://github.com/benhandy/tagflow.git
+cd tagflow
+```
+
+This walkthrough needs Docker Compose v2.17 or newer, Make, and OpenSSL. Start Docker Desktop (or the Docker Engine service on Linux), then confirm `docker compose version` reports v2.17 or newer. It does not need local Python, Node.js, PostgreSQL, or an OpenAI key. The first image build can take longer than five minutes.
+
+1. Create your local settings file from the repository root:
 
    ```bash
    make env
    ```
 
-2. Open `backend/.env`. Set `POSTGRES_PASSWORD`, `SECRET_KEY`, `TAGFLOW_SEED_ADMIN_PASSWORD`, and `TAGFLOW_SEED_ANNOTATOR_PASSWORD` to unique local values. Generate a value with `openssl rand -hex 32` and use a new value for each setting. Leave `OPENAI_API_KEY` blank for this walkthrough. Never commit `backend/.env`.
-3. Build and start the app, then add the synthetic sample project and users:
+2. Open `backend/.env`. Replace the `POSTGRES_PASSWORD` placeholder and set `SECRET_KEY`. Uncomment `TAGFLOW_SEED_ADMIN_PASSWORD` and `TAGFLOW_SEED_ANNOTATOR_PASSWORD` and set both. Run `openssl rand -hex 32` four times, using a different output for each setting. Leave `OPENAI_API_KEY` blank. Never commit `backend/.env`.
+3. Build and start the stack, then add the synthetic sample project and users:
 
    ```bash
-   make up
-   make seed
+   docker compose --env-file backend/.env up --build -d --wait
+   docker compose --env-file backend/.env exec backend python -m scripts.seed_db
    ```
 
-4. Open <http://localhost:3000>. On **Sign in to Tagflow**, enter `annotator@tagflow.ai` in **Email**, enter your `TAGFLOW_SEED_ANNOTATOR_PASSWORD` value in **Password**, and choose **Sign in**. On **Projects**, choose **New project**.
+4. Open <http://localhost:3000>. On **Sign in to Tagflow**, enter `annotator@tagflow.ai` in **Email** and the value you set for `TAGFLOW_SEED_ANNOTATOR_PASSWORD` in **Password**, then choose **Sign in**. The seed creates **Sample Project**; choose **New project** to follow this upload walkthrough.
 5. On **New project**, enter a name in **Project name** and choose **Create project**. The project page heading is the name you entered; there is no fixed “Project” heading.
-6. Under **Upload a document**, choose a file in **Text file** (no file handy? use [`samples/sample.txt`](samples/sample.txt)), then select **Upload and annotate**. Each file must be `.txt`, valid UTF-8, and no larger than 1 MiB. A filename without the `.txt` extension shows **Choose a .txt file.** A `.txt` file with a rejected detected content type shows **That file isn't recognized as plain text. Choose a plain-text .txt file.** A file over the size limit shows **Choose a file no larger than 1 MiB.** The browser checks type and size before upload, and the server enforces the same limits. A non-UTF-8 file shows **The file must contain valid UTF-8 text.**
+6. Under **Upload a document**, choose a file in **Text file**. If you do not have one ready, select [`samples/sample.txt`](samples/sample.txt) from the cloned repository (the path is relative to the `tagflow` directory). Then select **Upload and annotate**. Each file must be `.txt`, valid UTF-8, and no larger than 1 MiB. A filename without the `.txt` extension shows **Choose a .txt file.** A `.txt` file with a rejected detected content type shows **That file isn't recognized as plain text. Choose a plain-text .txt file.** A file over the size limit shows **Choose a file no larger than 1 MiB.** The browser checks type and size before upload, and the server enforces the same limits. A non-UTF-8 file shows **The file must contain valid UTF-8 text.**
 7. Upload opens **Document Annotation**. The sample uses **positive**, **negative**, and **neutral** as starter labels; they illustrate this walkthrough, not the range of work Tagflow can represent. Select a span of text, then choose one of those label buttons. When the annotation list is empty, its instruction reads **Select text, choose a label, then select Save Annotations.** Choose **Save Annotations** to save; the page returns to the project and shows **Annotations saved.** The status text before saving is **Unsaved changes. Additions and removals persist when you save.** To check the saved annotation, return to **Documents (1)** and select the document preview (accessible name: **Open document for annotation**).
-8. Manual annotation works with `OPENAI_API_KEY` blank. Stop the app with `make down`; this preserves the local database volume.
+8. Manual annotation works with `OPENAI_API_KEY` blank. Stop the app with `docker compose --env-file backend/.env down`; this preserves the local database volume.
 
 ## Docker Compose details
 
