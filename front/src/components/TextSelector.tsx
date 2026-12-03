@@ -121,6 +121,7 @@ export const TextSelector: React.FC<TextSelectorProps> = ({
     <div className="relative">
       <div
         ref={contentRef}
+        data-testid="annotatable-text"
         className="p-4 border rounded-lg bg-white font-mono whitespace-pre-wrap"
         style={{ userSelect: 'text' }}
       >

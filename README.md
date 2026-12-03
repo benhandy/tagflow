@@ -118,9 +118,8 @@ The database-backed onboarding test is skipped unless `TAGFLOW_RUN_DB_TESTS=1` i
 ## Known gaps
 
 - Bundle analysis and performance budgets are intentionally skipped at this stage; the app is small and has no established performance baseline.
-- Browser-based visual and end-to-end tests are deferred until a browser runner is available in CI. The current frontend tests do not replace browser coverage.
+- The `compose-smoke` CI job runs a Chromium Playwright flow that signs in, creates a project, uploads a `.txt` file, selects a known text range, labels and saves it, then reopens the document to verify the saved annotation. It does not check visual layout or responsive rendering, test other browsers, or call OpenAI; the CI OpenAI key is blank. No manual browser review has been recorded.
 - Docker was unavailable in the maintainer's local environment during this maintenance work, so Compose was not run locally. GitHub Actions builds and starts the full Compose stack, checks readiness, and runs its smoke flow.
-- The README walkthrough is CI-exercised via Compose, not manually browser-verified. CI proves that the Compose stack starts and its smoke flow passes; only a manual browser click-through can prove the full create → upload → annotate → save sequence renders and works end to end.
 
 ## Project structure
 
