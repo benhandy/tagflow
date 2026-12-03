@@ -3,6 +3,7 @@ import { Navigate, Route, Routes as RouterRoutes } from 'react-router-dom';
 import { Layout } from '../components/layout/Layout';
 import { DocumentAnnotationView } from '../views/DocumentAnnotationView';
 import { LoginView } from '../views/LoginView';
+import { ProjectCreateView } from '../views/ProjectCreateView';
 import { ProjectList } from '../views/ProjectList';
 import { ProjectView } from '../views/ProjectView';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -20,6 +21,7 @@ export const Routes: React.FC = () => (
     >
       <Route index element={<Navigate to="/projects" replace />} />
       <Route path="projects" element={<ProjectList />} />
+      <Route path="projects/new" element={<ProjectCreateView />} />
       <Route path="projects/:projectId" element={<ProjectView />} />
       <Route
         path="projects/:projectId/documents/:documentId"
