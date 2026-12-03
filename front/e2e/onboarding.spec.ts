@@ -1,10 +1,38 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 
-const documentText =
-  'This browser test selects one known sentence for annotation.';
+async function selectExcerpt(source: Locator, excerpt: string) {
+  await source.evaluate((element, phrase) => {
+    const start = (element.textContent ?? '').indexOf(phrase);
+    if (start === -1) throw new Error('Expected excerpt was not displayed.');
+    const end = start + phrase.length;
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    let offset = 0;
+    let anchored = false;
 
-test('sign in, create, upload, annotate, save, and reopen a document', async ({
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const next = offset + (node.textContent ?? '').length;
+      if (!anchored && start < next) {
+        range.setStart(node, start - offset);
+        anchored = true;
+      }
+      if (anchored && end <= next) {
+        range.setEnd(node, end - offset);
+        const selection = window.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+        return;
+      }
+      offset = next;
+    }
+    throw new Error('Expected excerpt could not be selected.');
+  }, excerpt);
+}
+
+test('sign in, upload, reject an overlap, save, export, and reopen a document', async ({
   page,
 }) => {
   const password = process.env.TAGFLOW_SEED_ANNOTATOR_PASSWORD;
@@ -13,6 +41,10 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
   }
 
   const projectName = `Playwright walkthrough ${Date.now()}`;
+  const documentText = await readFile(resolve('../samples/sample.txt'), 'utf8');
+  const first = 'A small neighborhood garden';
+  const overlap = 'neighborhood garden opened';
+  const later = 'old library';
 
   await page.goto('/login');
   await page.getByLabel('Email').fill('annotator@tagflow.ai');
@@ -47,33 +79,35 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
       ),
   );
 
-  await page.getByTestId('annotatable-text').evaluate((element, phrase) => {
-    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-    let textNode = walker.nextNode();
-
-    while (textNode) {
-      const text = textNode.textContent || '';
-      const start = text.indexOf(phrase);
-      if (start >= 0) {
-        const range = document.createRange();
-        range.setStart(textNode, start);
-        range.setEnd(textNode, start + phrase.length);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-        document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
-        return;
-      }
-      textNode = walker.nextNode();
-    }
-
-    throw new Error('Known annotation text was not present in the document.');
-  }, documentText);
-
-  await expect(page.getByText(`Selected: ${documentText}`)).toBeVisible();
-  await page.getByRole('button', { name: /positive/ }).click();
+  const source = page.getByTestId('annotatable-text');
+  await selectExcerpt(source, first);
+  await expect(page.getByText(`Selected: ${first}`)).toBeVisible();
+  await page.getByRole('button', { name: /^neutral/ }).click();
   await expect(
     page.getByRole('heading', { name: 'Annotations (1)' }),
+  ).toBeVisible();
+
+  await selectExcerpt(source, overlap);
+  await expect(page.getByText(`Selected: ${overlap}`)).toBeVisible();
+  await page.getByRole('button', { name: /^positive/ }).click();
+  await expect(
+    page
+      .getByRole('alert')
+      .getByText(
+        `The selection overlaps "${first}" (label: neutral). Choose a non-overlapping span.`,
+        { exact: true },
+      ),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Annotations (1)' }),
+  ).toBeVisible();
+  expect(await source.textContent()).toBe(documentText);
+
+  await selectExcerpt(source, later);
+  await expect(page.getByText(`Selected: ${later}`)).toBeVisible();
+  await page.getByRole('button', { name: /^negative/ }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Annotations (2)' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Save Annotations' }).click();
   await expect(page.getByRole('heading', { name: projectName })).toBeVisible();
@@ -93,28 +127,39 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
   const datasetRow = page
     .getByRole('table', { name: 'Saved annotations' })
     .getByRole('row')
-    .filter({ hasText: documentText });
+    .filter({ hasText: later });
   await expect(datasetRow).toContainText('playwright-sample.txt');
-  await expect(datasetRow).toContainText('positive');
+  await expect(datasetRow).toContainText('negative');
   const downloaded = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download project CSV' }).click();
   const csv = await downloaded;
   expect(csv.suggestedFilename()).toMatch(/^tagflow-.*-annotations\.csv$/);
-  const csvText = await readFile(await csv.path(), 'utf8');
-  expect(csvText.replace(/^\uFEFF/, '')).toMatch(
-    /^document_id,document_name,excerpt,label,start,end,confidence,source,saved_at\r\n/,
+  const csvText = (await readFile(await csv.path(), 'utf8')).replace(
+    /^\uFEFF/,
+    '',
   );
-  expect(csvText).toContain(
-    [
-      '"playwright-sample.txt"',
-      '"' + documentText + '"',
-      '"positive"',
-      '"0"',
-      '"' + documentText.length + '"',
-      '"1"',
-      '"manual"',
-    ].join(','),
+  const [header, ...dataRows] = csvText.trimEnd().split('\r\n');
+  expect(header).toBe(
+    'document_id,document_name,excerpt,label,start,end,confidence,source,saved_at',
   );
+  expect(dataRows).toHaveLength(2);
+  const rows = dataRows.map((line) => {
+    // These test excerpts contain no quotes, commas, or newlines.
+    const row =
+      /^"[^"]+","playwright-sample.txt","([^"]+)","([^"]+)","(\d+)","(\d+)","1","manual","[^"]+"$/.exec(
+        line,
+      );
+    if (!row) throw new Error('Unexpected annotation CSV row.');
+    const [, excerpt, label, start, end] = row;
+    return { excerpt, label, start: Number(start), end: Number(end) };
+  });
+  expect(rows).toEqual([
+    { excerpt: first, label: 'neutral', start: 0, end: first.length },
+    { excerpt: later, label: 'negative', start: 46, end: 57 },
+  ]);
+  for (const { excerpt, start, end } of rows) {
+    expect(documentText.slice(start, end)).toBe(excerpt);
+  }
   await page.getByRole('link', { name: 'Back to project' }).click();
 
   await page
@@ -123,9 +168,7 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
     })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Annotations (1)' }),
+    page.getByRole('heading', { name: 'Annotations (2)' }),
   ).toBeVisible();
-  await expect(page.locator('mark[title="positive (100%)"]')).toHaveText(
-    documentText,
-  );
+  await expect(page.locator('mark[title="negative (100%)"]')).toHaveText(later);
 });

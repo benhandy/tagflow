@@ -110,7 +110,7 @@ export function ProjectAnnotationsView() {
           {result.data.skipped > 0 && (
             <Alert
               variant="warning"
-              message="Some saved annotations could not be read and are missing from this list."
+              message="Some saved annotations are excluded from this list and the CSV because they are invalid or no longer match the document."
             />
           )}
           {result.data.annotations.length === 0 ? (
