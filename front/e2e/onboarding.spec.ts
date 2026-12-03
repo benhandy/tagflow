@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 
 const documentText =
   'This browser test selects one known sentence for annotation.';
@@ -95,6 +96,25 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
     .filter({ hasText: documentText });
   await expect(datasetRow).toContainText('playwright-sample.txt');
   await expect(datasetRow).toContainText('positive');
+  const downloaded = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download project CSV' }).click();
+  const csv = await downloaded;
+  expect(csv.suggestedFilename()).toMatch(/^tagflow-.*-annotations\.csv$/);
+  const csvText = await readFile(await csv.path(), 'utf8');
+  expect(csvText.replace(/^\uFEFF/, '')).toMatch(
+    /^document_id,document_name,excerpt,label,start,end,confidence,source,saved_at\r\n/,
+  );
+  expect(csvText).toContain(
+    [
+      '"playwright-sample.txt"',
+      '"' + documentText + '"',
+      '"positive"',
+      '"0"',
+      '"' + documentText.length + '"',
+      '"1"',
+      '"manual"',
+    ].join(','),
+  );
   await page.getByRole('link', { name: 'Back to project' }).click();
 
   await page
