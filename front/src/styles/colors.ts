@@ -1,15 +1,19 @@
 export const colors = {
   primary: {
-    main: '#3B82F6', // Soft blue
-    light: '#BFDBFE', // Light blue
-    dark: '#2563EB', // Dark blue
+    main: '#111111',
+    light: '#F5F5F5',
+    dark: '#333333',
+  },
+  link: {
+    main: '#0066CC',
+    hover: '#004C99',
   },
   neutral: {
-    background: '#FAFAFA', // Ultra-light background
-    border: '#F1F5F9', // Soft border
+    background: '#FFFFFF',
+    border: '#E5E5E5',
     text: {
-      primary: '#1E293B', // Dark but not black
-      secondary: '#64748B', // Accessible gray
+      primary: '#111111',
+      secondary: '#555555',
     },
   },
   feedback: {

@@ -99,7 +99,7 @@ export const TextSelector: React.FC<TextSelectorProps> = ({
             className="bg-primary-light rounded px-1 relative group"
             title={`${highlight.label} (${Math.round(highlight.confidence * 100)}%)`}
             style={{
-              backgroundColor: `rgba(59, 130, 246, ${highlight.confidence})`,
+              backgroundColor: `rgba(0, 102, 204, ${highlight.confidence})`,
             }}
           >
             {content.slice(highlight.start, highlight.end)}

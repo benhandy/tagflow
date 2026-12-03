@@ -90,7 +90,10 @@ export const DocumentAnnotationView: React.FC = () => {
     return (
       <section className="mx-auto max-w-5xl space-y-4 p-6">
         {visibleError && <Alert variant="error" message={visibleError} />}
-        <Link to={`/projects/${projectId}`} className="text-primary-main">
+        <Link
+          to={`/projects/${projectId}`}
+          className="text-link hover:text-link-hover"
+        >
           ← Back to project
         </Link>
       </section>
@@ -100,7 +103,10 @@ export const DocumentAnnotationView: React.FC = () => {
   const schema = project.schema || {};
   return (
     <section className="mx-auto max-w-5xl space-y-4 p-6">
-      <Link to={`/projects/${projectId}`} className="text-primary-main">
+      <Link
+        to={`/projects/${projectId}`}
+        className="text-link hover:text-link-hover"
+      >
         ← Back to project
       </Link>
       <DocumentAnnotator
