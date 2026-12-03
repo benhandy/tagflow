@@ -78,11 +78,13 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
           >
             {loading ? <LoadingSpinner size="small" /> : 'Save Annotations'}
           </Button>
-          <Typography variant="caption" role="status" aria-live="polite">
-            {hasUnsavedChanges
-              ? 'Unsaved changes. Additions and removals persist when you save.'
-              : 'No unsaved changes.'}
-          </Typography>
+          <div role="status" aria-live="polite">
+            <Typography variant="caption">
+              {hasUnsavedChanges
+                ? 'Unsaved changes. Additions and removals persist when you save.'
+                : 'No unsaved changes.'}
+            </Typography>
+          </div>
         </div>
       </div>
 
