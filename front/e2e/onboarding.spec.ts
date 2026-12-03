@@ -23,6 +23,12 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
   await page.getByLabel('Project name').fill(projectName);
   await page.getByRole('button', { name: 'Create project' }).click();
   await expect(page.getByRole('heading', { name: projectName })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Upload a document' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Batch Annotation' }),
+  ).toHaveCount(0);
 
   await page.getByLabel('Text file').setInputFiles({
     name: 'playwright-sample.txt',
@@ -71,6 +77,9 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
   await page.getByRole('button', { name: 'Save Annotations' }).click();
   await expect(page.getByRole('heading', { name: projectName })).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Annotations saved.');
+  await expect(
+    page.getByRole('heading', { name: 'Batch Annotation' }),
+  ).toBeVisible();
   await expect(
     page.getByRole('heading', { name: 'Documents (1)' }),
   ).toBeVisible();
