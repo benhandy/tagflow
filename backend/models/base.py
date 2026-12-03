@@ -68,6 +68,7 @@ class Document(Base):
     __tablename__ = "documents"
     id = Column(UUID, primary_key=True, default=uuid.uuid4)
     project_id = Column(UUID, ForeignKey("projects.id"))
+    filename = Column(String, nullable=True)
     content = Column(String, nullable=False)
     status = Column(String, default="pending")
     created_at = Column(DateTime, default=utcnow_naive)
