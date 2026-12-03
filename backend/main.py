@@ -425,14 +425,17 @@ async def upload_text_document(
         )
 
     media_type = (file.content_type or "").split(";", 1)[0].strip().lower()
-    if (
-        not filename.lower().endswith(".txt")
-        or media_type not in ALLOWED_TEXT_UPLOAD_CONTENT_TYPES
-    ):
+    if not filename.lower().endswith(".txt"):
         raise APIException(
             status_code=415,
-            detail="Upload a .txt file with a plain-text content type.",
+            detail="Upload a .txt file.",
             internal_code="upload_file_type_invalid",
+        )
+    if media_type not in ALLOWED_TEXT_UPLOAD_CONTENT_TYPES:
+        raise APIException(
+            status_code=415,
+            detail="Text files must use a plain-text content type.",
+            internal_code="upload_file_mime_invalid",
         )
 
     content_bytes = await file.read(MAX_TEXT_UPLOAD_BYTES + 1)
