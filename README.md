@@ -55,7 +55,7 @@ This walkthrough needs Docker Compose v2 and Make. It does not need local Python
    make seed
    ```
 
-4. Open <http://localhost:3000> and sign in as `annotator@tagflow.ai` with your `TAGFLOW_SEED_ANNOTATOR_PASSWORD` value. Open the sample document, select **Avery Lane**, choose the **PERSON** label, and save. Reopen the document to see the saved annotation.
+4. Open <http://localhost:3000> and sign in as `annotator@tagflow.ai` with your `TAGFLOW_SEED_ANNOTATOR_PASSWORD` value. Open the sample document, select **Avery Lane**, choose the **PERSON** label, and select **Save Annotations**. Additions and removals stay local until you save. Reopen the document to see the saved annotation.
 5. Manual annotation works with `OPENAI_API_KEY` blank. Stop the app with `make down`; this preserves the local database volume.
 
 ## Docker Compose details
