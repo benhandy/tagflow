@@ -2,7 +2,7 @@
 
 Tagflow is a text annotation app for preparing machine-learning datasets. Select spans of text, assign labels, and save annotations. Batch annotation can request AI suggestions across selected documents.
 
-![Tagflow sign-in screen](docs/tagflow-login.png)
+![Tagflow annotator with “growing” selected and its positive label in the saved annotations list](docs/tagflow-annotator.png)
 
 The app runs locally with synthetic sample data. There is no public demo account.
 
