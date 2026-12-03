@@ -13,7 +13,7 @@ The app runs locally with synthetic sample data. There is no public demo account
 - Save manual annotations without an AI key.
 - Request AI annotations with an OpenAI API key.
 
-Project creation and document uploads are available through the API. The UI focuses on reviewing and annotating existing text projects.
+Projects can be created and UTF-8 `.txt` documents uploaded through the UI. Manual annotations can be saved without an AI key.
 
 ## How it fits together
 
@@ -55,8 +55,11 @@ This walkthrough needs Docker Compose v2 and Make. It does not need local Python
    make seed
    ```
 
-4. Open <http://localhost:3000> and sign in as `annotator@tagflow.ai` with your `TAGFLOW_SEED_ANNOTATOR_PASSWORD` value. Open the sample document, select **Avery Lane**, choose the **PERSON** label, and select **Save Annotations**. Additions and removals stay local until you save. Reopen the document to see the saved annotation.
-5. Manual annotation works with `OPENAI_API_KEY` blank. Stop the app with `make down`; this preserves the local database volume.
+4. Open <http://localhost:3000>. On **Sign in to Tagflow**, enter `annotator@tagflow.ai` in **Email**, enter your `TAGFLOW_SEED_ANNOTATOR_PASSWORD` value in **Password**, and choose **Sign in**. On **Projects**, choose **New project**.
+5. On **New project**, enter a name in **Project name** and choose **Create project**. The project page heading is the name you entered; there is no fixed “Project” heading.
+6. Under **Upload a document**, choose a file in **Text file**, then select **Upload and annotate**. Each file must be `.txt`, valid UTF-8, and no larger than 1 MiB. The UI rejects a file with an unsupported type with **Choose a .txt file.** and one over the size limit with **Choose a file no larger than 1 MiB.** The browser checks type and size before upload, and the server enforces the same limits. A non-UTF-8 file shows **The file must contain valid UTF-8 text.**
+7. Upload opens **Document Annotation**. Select a span of text, then choose one of the default label buttons: **positive**, **negative**, or **neutral**. When the annotation list is empty, its instruction reads **Select text, choose a label, then select Save Annotations.** Choose **Save Annotations** to save; the page returns to the project. The status text before saving is **Unsaved changes. Additions and removals persist when you save.** To check the saved annotation, return to **Documents (1)** and select the document preview (accessible name: **Open document for annotation**).
+8. Manual annotation works with `OPENAI_API_KEY` blank. Stop the app with `make down`; this preserves the local database volume.
 
 ## Docker Compose details
 
@@ -117,7 +120,7 @@ The database-backed onboarding test is skipped unless `TAGFLOW_RUN_DB_TESTS=1` i
 - Bundle analysis and performance budgets are intentionally skipped at this stage; the app is small and has no established performance baseline.
 - Browser-based visual and end-to-end tests are deferred until a browser runner is available in CI. The current frontend tests do not replace browser coverage.
 - Docker was unavailable in the maintainer's local environment during this maintenance work, so Compose was not run locally. GitHub Actions builds and starts the full Compose stack, checks readiness, and runs its smoke flow.
-- The README walkthrough is CI-exercised via Compose, not manually browser-verified.
+- The README walkthrough is CI-exercised via Compose, not manually browser-verified. CI proves that the Compose stack starts and its smoke flow passes; only a manual browser click-through can prove the full create → upload → annotate → save sequence renders and works end to end.
 
 ## Project structure
 
