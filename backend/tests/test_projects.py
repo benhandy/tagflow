@@ -1,0 +1,166 @@
+import asyncio
+import os
+import uuid
+
+import psycopg2
+import pytest
+from fastapi.testclient import TestClient
+from psycopg2.extras import Json
+
+from database import engine
+from main import app
+
+
+@pytest.fixture(autouse=True)
+def dispose_async_engine_between_test_client_loops():
+    # TestClient creates a new event loop per context; don't reuse asyncpg
+    # connections pooled by another test's loop.
+    asyncio.run(engine.dispose())
+    yield
+    asyncio.run(engine.dispose())
+
+
+@pytest.mark.skipif(
+    os.getenv("TAGFLOW_RUN_DB_TESTS") != "1",
+    reason="requires the isolated PostgreSQL test database",
+)
+def test_project_creation_validation_and_ownership() -> None:
+    password = "temporary-test-password"
+
+    with TestClient(app) as client:
+        unauthenticated = client.post("/api/projects", json={"name": "Example"})
+        assert unauthenticated.status_code == 401
+        assert unauthenticated.json()["error"]["code"] == "unauthorized"
+
+        owner_signup = client.post(
+            "/api/v1/auth/signup",
+            json={
+                "email": f"project-owner-{uuid.uuid4().hex}@example.test",
+                "password": password,
+                "name": "Project Owner",
+            },
+        )
+        assert owner_signup.status_code == 200
+        owner_headers = {
+            "Authorization": f"Bearer {owner_signup.json()['access_token']}"
+        }
+
+        for invalid_name in ("   ", "x" * 101, None):
+            invalid = client.post(
+                "/api/projects",
+                headers=owner_headers,
+                json={"name": invalid_name},
+            )
+            assert invalid.status_code == 422
+            assert invalid.json()["error"]["code"] == "project_name_invalid"
+
+        maximum_name = client.post(
+            "/api/projects",
+            headers=owner_headers,
+            json={"name": "x" * 100},
+        )
+        assert maximum_name.status_code == 200
+        assert len(maximum_name.json()["name"]) == 100
+
+        created = client.post(
+            "/api/projects",
+            headers=owner_headers,
+            json={"name": "  First project  "},
+        )
+        assert created.status_code == 200
+        project = created.json()
+        assert project["name"] == "First project"
+        project_id = project["id"]
+
+        owner_projects = client.get("/api/projects", headers=owner_headers)
+        assert owner_projects.status_code == 200
+        assert project_id in {item["id"] for item in owner_projects.json()}
+        assert (
+            client.get(f"/api/projects/{project_id}", headers=owner_headers).status_code
+            == 200
+        )
+
+        other_email = f"other-user-{uuid.uuid4().hex}@example.test"
+        other_signup = client.post(
+            "/api/v1/auth/signup",
+            json={
+                "email": other_email,
+                "password": password,
+                "name": "Other User",
+            },
+        )
+        assert other_signup.status_code == 200
+        other_headers = {
+            "Authorization": f"Bearer {other_signup.json()['access_token']}"
+        }
+
+        other_projects = client.get("/api/projects", headers=other_headers)
+        assert other_projects.status_code == 200
+        assert project_id not in {item["id"] for item in other_projects.json()}
+        assert (
+            client.get(f"/api/projects/{project_id}", headers=other_headers).status_code
+            == 404
+        )
+
+        with psycopg2.connect(
+            host=os.environ["POSTGRES_SERVER"],
+            port=os.environ["POSTGRES_PORT"],
+            user=os.environ["POSTGRES_USER"],
+            password=os.environ["POSTGRES_PASSWORD"],
+            dbname=os.environ["POSTGRES_DB"],
+        ) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    "UPDATE users SET role = 'ADMIN' WHERE email = %s", (other_email,)
+                )
+
+        admin_project = client.post(
+            "/api/projects",
+            headers=other_headers,
+            json={"name": "Admin shared project"},
+        )
+        assert admin_project.status_code == 200
+        admin_project_id = admin_project.json()["id"]
+        assert admin_project_id in {
+            item["id"]
+            for item in client.get("/api/projects", headers=owner_headers).json()
+        }
+        assert (
+            client.get(
+                f"/api/projects/{admin_project_id}", headers=owner_headers
+            ).status_code
+            == 200
+        )
+
+        legacy_project_id = uuid.uuid4()
+        with psycopg2.connect(
+            host=os.environ["POSTGRES_SERVER"],
+            port=os.environ["POSTGRES_PORT"],
+            user=os.environ["POSTGRES_USER"],
+            password=os.environ["POSTGRES_PASSWORD"],
+            dbname=os.environ["POSTGRES_DB"],
+        ) as connection:
+            with connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO projects
+                        (id, name, description, schema, created_by, created_at, updated_at)
+                    VALUES (%s, %s, %s, %s, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                    """,
+                    (
+                        str(legacy_project_id),
+                        "Legacy unowned project",
+                        "Compatibility test row",
+                        Json({"type": "text_classification", "labels": ["PERSON"]}),
+                    ),
+                )
+
+        for headers in (owner_headers, other_headers):
+            legacy_list = client.get("/api/projects", headers=headers)
+            assert legacy_project_id.hex in {
+                uuid.UUID(item["id"]).hex for item in legacy_list.json()
+            }
+            legacy_detail = client.get(
+                f"/api/projects/{legacy_project_id}", headers=headers
+            )
+            assert legacy_detail.status_code == 200

@@ -8,8 +8,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from openai import AuthenticationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
-from models import User, Project, Document, Annotation
-from sqlalchemy import delete, select
+from models import User, UserRole, Project, Document, Annotation
+from sqlalchemy import delete, or_, select, true
 from uuid import UUID
 import uvicorn
 from typing import Annotated, List
@@ -34,6 +34,20 @@ from services.openai_client import (
     close_openai_client,
     get_openai_client,
 )
+
+MAX_PROJECT_NAME_LENGTH = 100
+
+
+def _visible_projects_to(current_user: User):
+    if current_user.role == UserRole.ADMIN:
+        return true()
+    # Admin-created demo projects are shared; preserve null-owner legacy rows.
+    return or_(
+        Project.created_by == current_user.id,
+        Project.created_by.is_(None),
+        Project.created_by.in_(select(User.id).where(User.role == UserRole.ADMIN)),
+    )
+
 
 # setup logging
 setup_logging()
@@ -87,6 +101,21 @@ async def create_project(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    raw_name = project_data.get("name")
+    if not isinstance(raw_name, str):
+        raise APIException(
+            status_code=422,
+            detail="Project name is required and must be 100 characters or fewer.",
+            internal_code="project_name_invalid",
+        )
+    project_name = raw_name.strip()
+    if not project_name or len(project_name) > MAX_PROJECT_NAME_LENGTH:
+        raise APIException(
+            status_code=422,
+            detail="Project name must contain 1 to 100 non-whitespace characters.",
+            internal_code="project_name_invalid",
+        )
+
     try:
         # create default schema if none provided
         default_schema = {
@@ -96,7 +125,7 @@ async def create_project(
         }
 
         new_project = Project(
-            name=project_data["name"],
+            name=project_name,
             description=project_data.get("description", ""),
             schema=project_data.get("schema", default_schema),
             created_by=current_user.id,
@@ -124,7 +153,9 @@ async def get_projects(
     db: AsyncSession = Depends(get_db),
 ):
     try:
-        result = await db.execute(select(Project))
+        result = await db.execute(
+            select(Project).where(_visible_projects_to(current_user))
+        )
         projects = result.scalars().all()
         return [
             {
@@ -151,7 +182,12 @@ async def get_project(
         project_key = UUID(project_id)
     except ValueError:
         raise HTTPException(status_code=404, detail="Project not found")
-    project = await db.get(Project, project_key)
+    project = await db.scalar(
+        select(Project).where(
+            Project.id == project_key,
+            _visible_projects_to(current_user),
+        )
+    )
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     return {
