@@ -11,6 +11,36 @@ from database import engine
 from main import app
 
 
+def _upload_document(client: TestClient, project_id: str, headers: dict) -> str:
+    response = client.post(
+        f"/api/projects/{project_id}/documents",
+        headers=headers,
+        files={"file": ("sample.txt", b"Example text", "text/plain")},
+    )
+    assert response.status_code == 201
+    return response.json()["id"]
+
+
+def _assert_document_access(
+    client: TestClient, project_id: str, document_id: str, headers: dict
+) -> None:
+    document_url = f"/api/documents/{document_id}"
+    listed = client.get(f"/api/projects/{project_id}/documents", headers=headers)
+    assert listed.status_code == 200
+    assert document_id in {document["id"] for document in listed.json()}
+    assert client.get(document_url, headers=headers).status_code == 200
+
+    spans = [
+        {"text": "Example", "label": "PERSON", "start": 0, "end": 7, "confidence": 1}
+    ]
+    annotations_url = f"{document_url}/annotations"
+    saved = client.put(annotations_url, headers=headers, json=spans)
+    assert saved.status_code == 200
+    loaded = client.get(annotations_url, headers=headers)
+    assert loaded.status_code == 200
+    assert [row["content"] for row in loaded.json()] == [spans]
+
+
 @pytest.fixture(autouse=True)
 def dispose_async_engine_between_test_client_loops():
     # TestClient creates a new event loop per context; don't reuse asyncpg
@@ -102,6 +132,36 @@ def test_project_creation_validation_and_ownership() -> None:
             == 404
         )
 
+        document_id = _upload_document(client, project_id, owner_headers)
+        _assert_document_access(client, project_id, document_id, owner_headers)
+        document_url = f"/api/documents/{document_id}"
+        annotations_url = f"{document_url}/annotations"
+        before = client.get(annotations_url, headers=owner_headers).json()
+        rejected = [
+            client.get(f"/api/projects/{project_id}/documents", headers=other_headers),
+            client.get(document_url, headers=other_headers),
+            client.get(annotations_url, headers=other_headers),
+            client.put(annotations_url, headers=other_headers, json=[]),
+            client.put(document_url, headers=other_headers, params={"content": "Edit"}),
+            client.post(
+                f"/api/projects/{project_id}/documents/batch",
+                headers=other_headers,
+                files={"files": ("sample.txt", b"Example text", "text/plain")},
+            ),
+            client.post(
+                f"/api/annotations/batch/{project_id}",
+                headers=other_headers,
+                json=[document_id],
+            ),
+        ]
+        for response in rejected:
+            assert response.status_code == 404
+            assert response.json()["error"]["code"] == "not_found"
+        assert client.get(annotations_url, headers=owner_headers).json() == before
+        assert client.get(document_url, headers=owner_headers).json()["content"] == (
+            "Example text"
+        )
+
         with psycopg2.connect(
             host=os.environ["POSTGRES_SERVER"],
             port=os.environ["POSTGRES_PORT"],
@@ -114,6 +174,7 @@ def test_project_creation_validation_and_ownership() -> None:
                     "UPDATE users SET role = 'ADMIN' WHERE email = %s", (other_email,)
                 )
 
+        _assert_document_access(client, project_id, document_id, other_headers)
         admin_project = client.post(
             "/api/projects",
             headers=other_headers,
@@ -130,6 +191,10 @@ def test_project_creation_validation_and_ownership() -> None:
                 f"/api/projects/{admin_project_id}", headers=owner_headers
             ).status_code
             == 200
+        )
+        shared_document_id = _upload_document(client, admin_project_id, other_headers)
+        _assert_document_access(
+            client, admin_project_id, shared_document_id, owner_headers
         )
 
         legacy_project_id = uuid.uuid4()
@@ -164,3 +229,10 @@ def test_project_creation_validation_and_ownership() -> None:
                 f"/api/projects/{legacy_project_id}", headers=headers
             )
             assert legacy_detail.status_code == 200
+
+        legacy_document_id = _upload_document(
+            client, str(legacy_project_id), owner_headers
+        )
+        _assert_document_access(
+            client, str(legacy_project_id), legacy_document_id, owner_headers
+        )

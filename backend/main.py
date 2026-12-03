@@ -53,6 +53,40 @@ def _visible_projects_to(current_user: User):
     )
 
 
+async def _require_visible_project(
+    db: AsyncSession, project_id: str | UUID, current_user: User
+) -> Project:
+    try:
+        project_key = UUID(str(project_id))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Project not found") from None
+    project = await db.scalar(
+        select(Project).where(
+            Project.id == project_key, _visible_projects_to(current_user)
+        )
+    )
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return project
+
+
+async def _require_visible_document(
+    db: AsyncSession, document_id: str, current_user: User
+) -> Document:
+    try:
+        document_key = UUID(document_id)
+    except ValueError:
+        raise HTTPException(status_code=404, detail="Document not found") from None
+    document = await db.scalar(
+        select(Document)
+        .join(Project, Document.project_id == Project.id)
+        .where(Document.id == document_key, _visible_projects_to(current_user))
+    )
+    if not document:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return document
+
+
 # setup logging
 setup_logging()
 
@@ -182,18 +216,7 @@ async def get_project(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    try:
-        project_key = UUID(project_id)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="Project not found")
-    project = await db.scalar(
-        select(Project).where(
-            Project.id == project_key,
-            _visible_projects_to(current_user),
-        )
-    )
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+    project = await _require_visible_project(db, project_id, current_user)
     return {
         "id": str(project.id),
         "name": project.name,
@@ -208,7 +231,8 @@ async def get_project_documents(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(Document).where(Document.project_id == project_id))
+    project = await _require_visible_project(db, project_id, current_user)
+    result = await db.execute(select(Document).where(Document.project_id == project.id))
     documents = result.scalars().all()
     document_ids = [doc.id for doc in documents]
     annotated_ids = set()
@@ -238,9 +262,7 @@ async def get_document(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    document = await db.get(Document, document_id)
-    if not document:
-        raise HTTPException(status_code=404, detail="Document not found")
+    document = await _require_visible_document(db, document_id, current_user)
     return {
         "id": str(document.id),
         "project_id": str(document.project_id),
@@ -255,8 +277,9 @@ async def get_document_annotations(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    document = await _require_visible_document(db, document_id, current_user)
     result = await db.execute(
-        select(Annotation).where(Annotation.document_id == document_id)
+        select(Annotation).where(Annotation.document_id == document.id)
     )
     annotations = result.scalars().all()
     return [{"id": ann.id, "content": ann.content} for ann in annotations]
@@ -269,20 +292,18 @@ async def save_document_annotations(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    document = await db.get(Document, document_id)
-    if not document:
-        raise HTTPException(status_code=404, detail="Document not found")
+    document = await _require_visible_document(db, document_id, current_user)
 
     await db.execute(
         delete(Annotation).where(
-            Annotation.document_id == document_id,
+            Annotation.document_id == document.id,
             Annotation.model_version == "manual",
         )
     )
     if annotations:
         db.add(
             Annotation(
-                document_id=document_id,
+                document_id=document.id,
                 content=annotations,
                 model_version="manual",
                 confidence_score=1.0,
@@ -305,13 +326,7 @@ async def batch_annotate_documents(
     if model not in {"gpt-3.5-turbo", "gpt-4"}:
         raise HTTPException(status_code=400, detail="Unsupported annotation model")
 
-    try:
-        project_key = UUID(project_id)
-    except ValueError:
-        raise HTTPException(status_code=404, detail="Project not found")
-    project = await db.get(Project, project_key)
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+    project = await _require_visible_project(db, project_id, current_user)
 
     if not document_ids:
         raise HTTPException(status_code=400, detail="Select at least one document")
@@ -327,7 +342,7 @@ async def batch_annotate_documents(
 
     result = await db.execute(
         select(Document).where(
-            Document.project_id == project_key,
+            Document.project_id == project.id,
             Document.id.in_(document_ids),
         )
     )
@@ -377,10 +392,7 @@ async def update_document(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(Document).where(Document.id == document_id))
-    document = result.scalar_one_or_none()
-    if not document:
-        raise HTTPException(status_code=404, detail="Document not found")
+    document = await _require_visible_document(db, document_id, current_user)
 
     document.content = content
     await db.commit()
@@ -394,14 +406,7 @@ async def upload_text_document(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    project = await db.scalar(
-        select(Project).where(
-            Project.id == project_id,
-            _visible_projects_to(current_user),
-        )
-    )
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
+    project = await _require_visible_project(db, project_id, current_user)
 
     try:
         incoming_filename = unquote(file.filename or "", errors="strict")
@@ -478,12 +483,13 @@ async def upload_documents(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    project = await _require_visible_project(db, project_id, current_user)
     try:
         uploaded_docs = []
         for file in files:
             content = await file.read()
             doc = Document(
-                project_id=project_id, content=content.decode(), status="pending"
+                project_id=project.id, content=content.decode(), status="pending"
             )
             db.add(doc)
             uploaded_docs.append(doc)
