@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Alert } from '../design-system/components/Alert';
+import { Button } from '../design-system/components/Button';
 import { Card } from '../design-system/components/Card';
 import { LoadingSpinner } from '../design-system/components/LoadingSpinner';
 import { Typography } from '../design-system/components/Typography';
@@ -14,6 +15,7 @@ interface Project {
 }
 
 export const ProjectList: React.FC = () => {
+  const navigate = useNavigate();
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -41,7 +43,10 @@ export const ProjectList: React.FC = () => {
 
   return (
     <section className="mx-auto max-w-5xl space-y-6 p-6">
-      <Typography variant="h2">Projects</Typography>
+      <div className="flex items-center justify-between gap-4">
+        <Typography variant="h2">Projects</Typography>
+        <Button onClick={() => navigate('/projects/new')}>New project</Button>
+      </div>
       {error && (
         <Alert variant="error" message={error} onClose={() => setError(null)} />
       )}
