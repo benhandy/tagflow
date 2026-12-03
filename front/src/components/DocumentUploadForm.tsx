@@ -14,6 +14,8 @@ import { apiClient } from '../services/api';
 
 const UPLOAD_ERROR_MESSAGES: Record<string, string> = {
   upload_file_type_invalid: 'Choose a .txt file.',
+  upload_file_mime_invalid:
+    "That file isn't recognized as plain text. Choose a plain-text .txt file.",
   upload_file_too_large: `Choose a file no larger than ${MAX_TEXT_UPLOAD_LABEL}.`,
   upload_filename_invalid:
     'The filename contains unsupported characters. Rename the file and try again.',

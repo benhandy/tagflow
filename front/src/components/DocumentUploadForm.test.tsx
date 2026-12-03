@@ -108,6 +108,23 @@ describe('DocumentUploadForm', () => {
     expect(apiClient.uploadTextDocument).not.toHaveBeenCalled();
   });
 
+  it('explains a MIME mismatch when the filename ends in .txt', async () => {
+    renderUploadForm();
+    chooseFile(
+      new File(['not actually plain text'], 'notes.txt', {
+        type: 'application/pdf',
+      }),
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(
+      "That file isn't recognized as plain text. Choose a plain-text .txt file.",
+    );
+    expectAccessibleAlert(alert);
+    submitUpload();
+    expect(apiClient.uploadTextDocument).not.toHaveBeenCalled();
+  });
+
   it('rejects a file larger than the imported byte limit before upload', async () => {
     renderUploadForm();
     const oversizedFile = new File(
@@ -146,6 +163,11 @@ describe('DocumentUploadForm', () => {
 
   it.each([
     ['upload_file_type_invalid', 'Choose a .txt file.', 415],
+    [
+      'upload_file_mime_invalid',
+      "That file isn't recognized as plain text. Choose a plain-text .txt file.",
+      415,
+    ],
     ['upload_file_too_large', maxFileSizeMessage, 413],
     [
       'upload_filename_invalid',

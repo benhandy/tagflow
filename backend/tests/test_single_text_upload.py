@@ -122,13 +122,23 @@ def test_single_text_upload_contract() -> None:
             assert bad_filename.status_code == 422
             assert bad_filename.json()["error"]["code"] == "upload_filename_invalid"
 
-        unsupported_type = client.post(
+        unsupported_extension = client.post(
+            f"/api/projects/{project_id}/documents",
+            headers=owner_headers,
+            files={"file": ("notes.pdf", b"text", "text/plain")},
+        )
+        assert unsupported_extension.status_code == 415
+        assert (
+            unsupported_extension.json()["error"]["code"] == "upload_file_type_invalid"
+        )
+
+        unsupported_mime = client.post(
             f"/api/projects/{project_id}/documents",
             headers=owner_headers,
             files={"file": ("not-text.txt", b"text", "image/png")},
         )
-        assert unsupported_type.status_code == 415
-        assert unsupported_type.json()["error"]["code"] == "upload_file_type_invalid"
+        assert unsupported_mime.status_code == 415
+        assert unsupported_mime.json()["error"]["code"] == "upload_file_mime_invalid"
 
         private_project_upload = client.post(
             f"/api/projects/{project_id}/documents",

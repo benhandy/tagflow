@@ -36,6 +36,7 @@ export const isSafeTextUploadFilename = (filename: string): boolean => {
 
 export type TextUploadValidationCode =
   | 'upload_file_type_invalid'
+  | 'upload_file_mime_invalid'
   | 'upload_file_too_large'
   | 'upload_filename_invalid';
 
@@ -49,7 +50,7 @@ export const validateTextUploadFile = (
 
   const contentType = file.type.split(';', 1)[0].trim().toLowerCase();
   if (contentType && !ALLOWED_CONTENT_TYPES.has(contentType)) {
-    return 'upload_file_type_invalid';
+    return 'upload_file_mime_invalid';
   }
 
   if (file.size > MAX_TEXT_UPLOAD_BYTES) return 'upload_file_too_large';
