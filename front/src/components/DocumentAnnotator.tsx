@@ -40,6 +40,21 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
   const handleAnnotate = async (label: string) => {
     if (!selection) return;
 
+    const overlap = annotations.find(
+      (annotation) =>
+        selection.start < annotation.end && annotation.start < selection.end,
+    );
+    if (overlap) {
+      const excerpt =
+        overlap.text.length > 80
+          ? `${overlap.text.slice(0, 80)}…`
+          : overlap.text;
+      setError(
+        `The selection overlaps "${excerpt}" (label: ${overlap.label}). Choose a non-overlapping span.`,
+      );
+      return;
+    }
+
     const newAnnotation = {
       text: selection.text,
       label,
@@ -50,6 +65,7 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
 
     setAnnotations((current) => [...current, newAnnotation]);
     setHasUnsavedChanges(true);
+    setError(null);
     setSelection(null);
   };
 
