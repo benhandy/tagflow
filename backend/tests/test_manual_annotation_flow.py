@@ -75,6 +75,15 @@ def test_signup_manual_annotation_and_mocked_ai_work_without_provider_key(
         )
         assert loaded.status_code == 200
         assert loaded.json()[0]["content"] == [annotation]
+        assert loaded.json()[0]["source"] == "manual"
+        assert loaded.json()[0]["verified"] is False
+        assert loaded.json()[0]["created_at"].endswith("+00:00")
+        assert (
+            client.get(f"/api/projects/{project_id}/documents", headers=headers).json()[
+                0
+            ]["metadata"]["status"]
+            == "annotated"
+        )
 
         ai_result = client.post(
             f"/api/annotations/batch/{project_id}",
@@ -125,6 +134,21 @@ def test_signup_manual_annotation_and_mocked_ai_work_without_provider_key(
         assert (
             mocked_ai_result.json()["annotations"][0]["content"]["entities"][0]["label"]
             == "PERSON"
+        )
+        annotations_url = f"/api/documents/{document_id}/annotations"
+        stored = client.get(annotations_url, headers=headers).json()
+        by_source = {row["source"]: row for row in stored}
+        assert set(by_source) == {"manual", "ai"}
+        assert by_source["ai"]["verified"] is False
+        assert by_source["ai"]["created_at"].endswith("+00:00")
+
+        assert client.put(annotations_url, headers=headers, json=[]).status_code == 200
+        assert client.get(annotations_url, headers=headers).json() == [by_source["ai"]]
+        assert (
+            client.get(f"/api/projects/{project_id}/documents", headers=headers).json()[
+                0
+            ]["metadata"]["status"]
+            == "pending"
         )
 
         class RejectingCompletions:
