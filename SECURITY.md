@@ -15,6 +15,8 @@ Please report security issues privately through [GitHub's private vulnerability 
 - The backend requires a generated signing key and protects data routes with authentication.
 - AI annotation is optional; manual annotations do not need an OpenAI key.
 
+Null-owner projects remain visible to all authenticated users for backward compatibility with pre-ownership seed data. New projects always set created_by to the authenticated creator. Null-owner rows are not backfilled automatically because their rightful owner cannot be inferred safely.
+
 ## Compensating controls for old history
 
 Assume every credential that appeared in the reachable old commit is burned. Use this rotation checklist wherever a value could have been used:
