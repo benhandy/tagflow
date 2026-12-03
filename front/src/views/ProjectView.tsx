@@ -128,10 +128,12 @@ export const ProjectView: React.FC = () => {
               </Typography>
             </div>
 
-            <BatchAnnotationPanel
-              projectId={projectId}
-              onComplete={refreshProject}
-            />
+            {documents.length > 0 && (
+              <BatchAnnotationPanel
+                projectId={projectId}
+                onComplete={refreshProject}
+              />
+            )}
 
             <DocumentUploadForm projectId={projectId} />
 

@@ -19,11 +19,11 @@ vi.mock('../services/api', () => ({
 }));
 
 vi.mock('../components/BatchAnnotationPanel', () => ({
-  BatchAnnotationPanel: () => null,
+  BatchAnnotationPanel: () => <div data-testid="batch-annotation-panel" />,
 }));
 
 vi.mock('../components/DocumentUploadForm', () => ({
-  DocumentUploadForm: () => null,
+  DocumentUploadForm: () => <div data-testid="document-upload-form" />,
 }));
 
 vi.mock('../components/SelectableDocument', () => ({
@@ -48,7 +48,7 @@ const renderProjectView = () =>
     </ThemeProvider>,
   );
 
-describe('ProjectView save confirmation', () => {
+describe('ProjectView', () => {
   afterEach(cleanup);
 
   beforeEach(() => {
@@ -72,5 +72,28 @@ describe('ProjectView save confirmation', () => {
     await waitFor(() => {
       expect(screen.queryByRole('status')).not.toBeInTheDocument();
     });
+  });
+
+  it('prioritizes upload while the project has no documents', async () => {
+    renderProjectView();
+
+    expect(
+      await screen.findByTestId('document-upload-form'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('batch-annotation-panel'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows batch annotation after the project has a document', async () => {
+    vi.mocked(apiClient.getProjectDocuments).mockResolvedValue([
+      { id: 'document-1', content: 'A sample document', status: 'pending' },
+    ]);
+
+    renderProjectView();
+
+    expect(
+      await screen.findByTestId('batch-annotation-panel'),
+    ).toBeInTheDocument();
   });
 });
