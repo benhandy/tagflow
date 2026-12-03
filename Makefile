@@ -1,4 +1,4 @@
-.PHONY: help setup env backend-install frontend-install up down logs seed api-dev web-dev check backend-check frontend-check route-map-check verify-compose
+.PHONY: help setup env backend-install frontend-install up down logs seed api-dev web-dev check backend-check frontend-check typecheck route-map-check verify-compose
 
 help:
 	@printf '%s\n' \
@@ -7,6 +7,7 @@ help:
 	  'up / down / logs  Start, stop, or follow the Compose stack' \
 	  'seed              Add synthetic demo users and sample data' \
 	  'api-dev / web-dev Run the backend or frontend in development mode' \
+	  'typecheck        Run the frontend TypeScript check' \
 	  'check             Run frontend and backend checks' \
 	  'verify-compose    Validate Compose config and build images'
 
@@ -54,6 +55,9 @@ frontend-check:
 	cd front && npm test
 	cd front && npm run build
 	cd front && npm audit --audit-level=high
+
+typecheck:
+	cd front && npm run typecheck
 
 backend-check: route-map-check
 	cd backend && .venv/bin/ruff check .

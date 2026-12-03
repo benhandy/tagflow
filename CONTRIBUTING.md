@@ -42,12 +42,15 @@ pre-commit install
 
 The hook scans staged changes before each commit. GitHub Actions also scans the full pull request history with Gitleaks. These checks complement credential rotation; they cannot remove secrets from old Git history.
 
+The same pre-commit hook runs the frontend TypeScript check when staged files include `front/src/**`, TypeScript files, or a `tsconfig*.json` file. Docs-only and backend-only commits skip it. If an urgent commit must bypass local hooks, use `git commit --no-verify`; CI still enforces the frontend typecheck as part of `npm run build`.
+
 Run the frontend checks from `front/`:
 
 ```bash
 npm ci
 npm run lint
 npm run format:check
+npm run typecheck
 npm test
 npm run build
 npm audit --audit-level=high
@@ -69,6 +72,8 @@ outside this initial gate; expand the checked file list as those modules are
 made type-clean.
 
 After `make setup`, `make check` runs the frontend and backend checks together. Use `make frontend-check` or `make backend-check` to run one side, and `make route-map-check` for the API documentation check alone. The Compose validation and image build target is `make verify-compose`.
+
+Run the frontend TypeScript check on demand with `make typecheck`.
 
 GitHub Actions also reports backend coverage. The initial 20% target is informational only while the test suite grows; falling below it produces a warning, not a failed check.
 

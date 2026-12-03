@@ -3,3 +3,11 @@ repos:
     rev: v8.24.2
     hooks:
       - id: gitleaks
+  - repo: local
+    hooks:
+      - id: frontend-typecheck
+        name: Frontend TypeScript typecheck
+        entry: npm --prefix front run typecheck
+        language: system
+        files: ^front/src/|[.]tsx?$|(^|/)tsconfig[^/]*[.]json$
+        pass_filenames: false
