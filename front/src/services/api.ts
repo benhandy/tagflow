@@ -1,4 +1,5 @@
 import axios, { AxiosInstance } from 'axios';
+import type { ProjectAnnotations } from '../types/annotation';
 
 export class ApiClient {
   private api: AxiosInstance;
@@ -71,6 +72,12 @@ export class ApiClient {
 
   async getProject(projectId: string) {
     return this.api.get(`/api/projects/${projectId}`).then((res) => res.data);
+  }
+
+  async getProjectAnnotations(projectId: string) {
+    return this.api
+      .get<ProjectAnnotations>(`/api/projects/${projectId}/annotations`)
+      .then((res) => res.data);
   }
 
   async createProject(projectData: {

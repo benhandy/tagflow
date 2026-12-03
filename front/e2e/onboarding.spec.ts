@@ -85,6 +85,18 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
   ).toBeVisible();
   await expect(page).toHaveURL(/\/projects\/[^/]+\/?$/);
 
+  await page.getByRole('link', { name: 'View project annotations' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Project annotations' }),
+  ).toBeVisible();
+  const datasetRow = page
+    .getByRole('table', { name: 'Saved annotations' })
+    .getByRole('row')
+    .filter({ hasText: documentText });
+  await expect(datasetRow).toContainText('playwright-sample.txt');
+  await expect(datasetRow).toContainText('positive');
+  await page.getByRole('link', { name: 'Back to project' }).click();
+
   await page
     .getByRole('button', {
       name: 'Open playwright-sample.txt for annotation',

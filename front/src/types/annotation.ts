@@ -11,3 +11,21 @@ export interface BatchAnnotationResult {
   message: string;
   annotations: Annotation[];
 }
+
+export interface ProjectAnnotation {
+  id: string;
+  document_id: string;
+  document_name: string | null;
+  excerpt: string;
+  label: string;
+  start: number;
+  end: number;
+  confidence: number;
+  source: 'manual';
+  saved_at: string | null;
+}
+
+export interface ProjectAnnotations {
+  annotations: ProjectAnnotation[];
+  skipped: number;
+}

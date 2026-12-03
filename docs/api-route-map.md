@@ -13,6 +13,7 @@ CI compares every active `/api/` route with this document.
 | List projects | `GET /api/projects` | Bearer token | `backend/main.py` |
 | Create project | `POST /api/projects` | Bearer token | `backend/main.py` |
 | Read project | `GET /api/projects/{project_id}` | Bearer token | `backend/main.py` |
+| List saved project annotations | `GET /api/projects/{project_id}/annotations` | Bearer token and project visibility | `backend/main.py` |
 | List project documents | `GET /api/projects/{project_id}/documents` | Bearer token | `backend/main.py` |
 | Upload one text document | `POST /api/projects/{project_id}/documents` (multipart `file`; UTF-8 `.txt`, max 1 MiB) | Bearer token | `backend/main.py` |
 | Upload documents | `POST /api/projects/{project_id}/documents/batch` (multipart `files`) | Bearer token | `backend/main.py` |
@@ -24,6 +25,8 @@ CI compares every active `/api/` route with this document.
 Manual annotation works without an OpenAI key. The batch AI endpoint returns `503` when no key is configured.
 
 Document annotation records include `source` (`manual` or `ai`), `verified` (the stored verification flag), and `created_at` (UTC record time). Document status is `annotated` when a manual save exists. AI suggestions are listed separately in the annotator.
+
+Project annotations are one row per human-saved span. `saved_at` is the UTC save time of the document's annotation set. Per-span timestamps would require a data-model change and aren't planned. Offsets are zero-based UTF-16 code units with an exclusive end. The response reports any unreadable manual entries in `skipped`.
 
 API errors use a consistent `{ "error": { "code", "message", "request_id", "details" } }` envelope. Server errors omit exception text, and validation details omit submitted values.
 

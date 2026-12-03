@@ -139,6 +139,9 @@ def test_project_creation_validation_and_ownership() -> None:
         before = client.get(annotations_url, headers=owner_headers).json()
         rejected = [
             client.get(f"/api/projects/{project_id}/documents", headers=other_headers),
+            client.get(
+                f"/api/projects/{project_id}/annotations", headers=other_headers
+            ),
             client.get(document_url, headers=other_headers),
             client.get(annotations_url, headers=other_headers),
             client.put(annotations_url, headers=other_headers, json=[]),

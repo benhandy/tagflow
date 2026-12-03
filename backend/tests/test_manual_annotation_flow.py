@@ -142,14 +142,45 @@ def test_signup_manual_annotation_and_mocked_ai_work_without_provider_key(
         assert by_source["ai"]["verified"] is False
         assert by_source["ai"]["created_at"].endswith("+00:00")
 
+        second_document = client.post(
+            f"/api/projects/{project_id}/documents",
+            headers=headers,
+            files={"file": ("second.txt", b"An unrelated excerpt.", "text/plain")},
+        )
+        assert second_document.status_code == 201
+        second_id = second_document.json()["id"]
+        second_span = {
+            "start": 3,
+            "end": 12,
+            "text": "unrelated",
+            "label": "TOPIC",
+            "confidence": 1,
+        }
+        assert (
+            client.put(
+                f"/api/documents/{second_id}/annotations",
+                headers=headers,
+                json=[second_span],
+            ).status_code
+            == 200
+        )
+        dataset = client.get(f"/api/projects/{project_id}/annotations", headers=headers)
+        assert dataset.status_code == 200
+        assert dataset.json()["skipped"] == 0
+        rows = {row["document_id"]: row for row in dataset.json()["annotations"]}
+        assert set(rows) == {document_id, second_id}
+        assert rows[second_id]["document_name"] == "second.txt"
+        assert rows[document_id]["document_name"] is None
+        assert rows[second_id]["label"] == "TOPIC"
+        assert rows[second_id]["excerpt"] == "unrelated"
+        assert rows[document_id]["source"] == "manual"
+        assert rows[document_id]["saved_at"] == by_source["manual"]["created_at"]
+
         assert client.put(annotations_url, headers=headers, json=[]).status_code == 200
         assert client.get(annotations_url, headers=headers).json() == [by_source["ai"]]
-        assert (
-            client.get(f"/api/projects/{project_id}/documents", headers=headers).json()[
-                0
-            ]["metadata"]["status"]
-            == "pending"
-        )
+        listed = client.get(f"/api/projects/{project_id}/documents", headers=headers)
+        statuses = {item["id"]: item["metadata"]["status"] for item in listed.json()}
+        assert statuses == {document_id: "pending", second_id: "annotated"}
 
         class RejectingCompletions:
             async def create(self, **_kwargs):
