@@ -40,6 +40,8 @@ from `backend/.env`. It does not print credentials. CI runs the same test in the
 existing `compose-smoke` job after starting and seeding its ephemeral Compose
 stack.
 
+If you change the onboarding flow, update `front/e2e/onboarding.spec.ts`.
+
 ## Releases
 
 Keep upcoming changes under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md). When

@@ -81,7 +81,7 @@ export const DocumentAnnotationView: React.FC = () => {
   const saveAnnotations = async (updatedAnnotations: SpanAnnotation[]) => {
     await apiClient.saveDocumentAnnotations(documentId, updatedAnnotations);
     setAnnotations(updatedAnnotations);
-    navigate(`/projects/${projectId}`);
+    navigate(`/projects/${projectId}`, { state: { annotationsSaved: true } });
   };
 
   if (loadedKey !== requestKey) return <LoadingSpinner />;

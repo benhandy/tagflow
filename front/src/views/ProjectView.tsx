@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { BatchAnnotationPanel } from '../components/BatchAnnotationPanel';
 import { DocumentUploadForm } from '../components/DocumentUploadForm';
 import { SelectableDocument } from '../components/SelectableDocument';
@@ -23,9 +23,16 @@ interface Document {
   status: string;
 }
 
+interface ProjectLocationState {
+  annotationsSaved?: boolean;
+}
+
 export const ProjectView: React.FC = () => {
   const { projectId = '' } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
+  const showSaveConfirmation =
+    (location.state as ProjectLocationState | null)?.annotationsSaved === true;
   const [project, setProject] = useState<Project | null>(null);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [loadedProjectId, setLoadedProjectId] = useState<string | null>(null);
@@ -98,6 +105,15 @@ export const ProjectView: React.FC = () => {
             variant="error"
             message={error}
             onClose={() => setError(null)}
+          />
+        )}
+        {showSaveConfirmation && (
+          <Alert
+            variant="success"
+            message="Annotations saved."
+            onClose={() =>
+              navigate(location.pathname, { replace: true, state: null })
+            }
           />
         )}
         {project && (

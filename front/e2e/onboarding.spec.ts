@@ -70,6 +70,7 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
   ).toBeVisible();
   await page.getByRole('button', { name: 'Save Annotations' }).click();
   await expect(page.getByRole('heading', { name: projectName })).toBeVisible();
+  await expect(page.getByRole('status')).toContainText('Annotations saved.');
   await expect(
     page.getByRole('heading', { name: 'Documents (1)' }),
   ).toBeVisible();
