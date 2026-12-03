@@ -7,19 +7,20 @@ from fastapi.testclient import TestClient
 from core.deps import get_current_user
 from database import get_db
 from main import app, limiter
+from models import UserRole
 from services.openai_client import AIConfigurationError
 
 
 async def override_database():
     class FakeDatabase:
-        async def get(self, _model, project_id):
-            return SimpleNamespace(id=project_id)
+        async def scalar(self, _statement):
+            return SimpleNamespace()
 
     yield FakeDatabase()
 
 
 async def override_user():
-    return SimpleNamespace(id="test-user")
+    return SimpleNamespace(role=UserRole.ADMIN)
 
 
 @pytest.mark.parametrize(
