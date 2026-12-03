@@ -77,7 +77,22 @@ Run the frontend TypeScript check on demand with `make typecheck`.
 
 GitHub Actions also reports backend coverage. The initial 20% target is informational only while the test suite grows; falling below it produces a warning, not a failed check.
 
-The integration test needs a fresh, isolated PostgreSQL database. Set its connection variables and `TAGFLOW_RUN_DB_TESTS=1`, apply migrations with `alembic upgrade head`, then run `pytest`. Never point the integration test at a database with useful data.
+The integration test uses the isolated local `tagflow_test` PostgreSQL database and role. Create them idempotently with `make test-db` (the command requires a local PostgreSQL administrator connection through `psql -d postgres`). This target creates no objects outside that named test database, does not drop data, and sets the local test role password to the non-production value already used by the test configuration. Then, from `backend/`, apply migrations and run the database-backed test:
+
+```bash
+POSTGRES_SERVER=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_USER=tagflow_test \\
+POSTGRES_PASSWORD=test-only-database-password POSTGRES_DB=tagflow_test \\
+SECRET_KEY=test-only-signing-key-with-32-characters \\
+.venv/bin/alembic upgrade head
+
+TAGFLOW_RUN_DB_TESTS=1 \\
+POSTGRES_SERVER=127.0.0.1 POSTGRES_PORT=5432 POSTGRES_USER=tagflow_test \\
+POSTGRES_PASSWORD=test-only-database-password POSTGRES_DB=tagflow_test \\
+SECRET_KEY=test-only-signing-key-with-32-characters \\
+.venv/bin/pytest tests/test_manual_annotation_flow.py
+```
+
+Never point integration tests at a database with useful data. The target does not delete or reset the test database; use it only for disposable synthetic test data.
 
 ## Dependencies
 

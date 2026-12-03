@@ -1,4 +1,4 @@
-.PHONY: help setup env backend-install frontend-install up down logs seed api-dev web-dev check backend-check frontend-check typecheck route-map-check verify-compose
+.PHONY: help setup env backend-install frontend-install up down logs seed api-dev web-dev check backend-check frontend-check typecheck test-db route-map-check verify-compose
 
 help:
 	@printf '%s\n' \
@@ -8,6 +8,7 @@ help:
 	  'seed              Add synthetic demo users and sample data' \
 	  'api-dev / web-dev Run the backend or frontend in development mode' \
 	  'typecheck        Run the frontend TypeScript check' \
+	  'test-db           Create the local isolated integration-test database' \
 	  'check             Run frontend and backend checks' \
 	  'verify-compose    Validate Compose config and build images'
 
@@ -58,6 +59,9 @@ frontend-check:
 
 typecheck:
 	cd front && npm run typecheck
+
+test-db:
+	backend/scripts/setup_test_db.sh
 
 backend-check: route-map-check
 	cd backend && .venv/bin/ruff check .
