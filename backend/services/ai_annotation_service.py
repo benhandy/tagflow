@@ -1,5 +1,5 @@
 from typing import Dict, Any
-from openai import AsyncOpenAI
+from openai import AsyncOpenAI, AuthenticationError
 from models import Document, Project, Annotation
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -86,6 +86,8 @@ class AIAnnotationService:
 
         except AIConfigurationError as error:
             raise AIAnnotationError(str(error)) from error
+        except AuthenticationError:
+            raise
         except AIAnnotationError:
             raise
         except Exception as e:

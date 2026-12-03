@@ -2,7 +2,9 @@ import os
 import uuid
 from types import SimpleNamespace
 
+import httpx
 import pytest
+from openai import AuthenticationError
 from fastapi.testclient import TestClient
 
 from main import app
@@ -84,6 +86,9 @@ def test_signup_manual_annotation_and_mocked_ai_work_without_provider_key(
         ai_error = ai_result.json()["error"]
         assert ai_error["code"] == "ai_not_configured"
         assert "OPENAI_API_KEY" in ai_error["message"]
+        assert ai_error["message"] == (
+            "AI suggestions are unavailable until OPENAI_API_KEY is configured."
+        )
         assert ai_error["request_id"] == ai_result.headers["X-Request-ID"]
 
         class FakeCompletions:
@@ -121,3 +126,37 @@ def test_signup_manual_annotation_and_mocked_ai_work_without_provider_key(
             mocked_ai_result.json()["annotations"][0]["content"]["entities"][0]["label"]
             == "PERSON"
         )
+
+        class RejectingCompletions:
+            async def create(self, **_kwargs):
+                raise AuthenticationError(
+                    "test provider authentication failure",
+                    response=httpx.Response(
+                        401,
+                        request=httpx.Request(
+                            "POST",
+                            "https://api.openai.com/v1/chat/completions",
+                        ),
+                    ),
+                    body={"error": {"message": "test provider authentication failure"}},
+                )
+
+        rejecting_client = SimpleNamespace(
+            chat=SimpleNamespace(completions=RejectingCompletions())
+        )
+        monkeypatch.setattr("main.get_openai_client", lambda: rejecting_client)
+        monkeypatch.setattr(
+            "services.ai_annotation_service.get_openai_client",
+            lambda: rejecting_client,
+        )
+        auth_result = client.post(
+            f"/api/annotations/batch/{project_id}",
+            headers=headers,
+            json=[document_id],
+            params={"model": "gpt-3.5-turbo"},
+        )
+        auth_error = auth_result.json()["error"]
+        assert auth_result.status_code == 502
+        assert auth_error["code"] == "ai_auth_failed"
+        assert auth_error["message"] == "Internal server error"
+        assert "test provider authentication failure" not in auth_result.text
