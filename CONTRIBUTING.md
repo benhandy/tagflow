@@ -16,6 +16,30 @@ Follow the fresh install steps in [README.md](README.md). The supported runtimes
 
 `make down` stops the local services and preserves the PostgreSQL data volume. The Makefile has no target that deletes volumes or local data.
 
+## Browser end-to-end check
+
+The Chromium Playwright test exercises sign-in, project creation, `.txt` upload,
+text selection, labeling, saving, and reopening the saved annotation against the
+Compose app. It uses the synthetic annotator account and does not require an
+OpenAI key. Run it locally with Docker Compose available:
+
+```bash
+make up
+make seed
+cd front
+npm ci
+npx playwright install chromium
+set -a
+. ../backend/.env
+set +a
+npm run test:e2e
+```
+
+The test reads `TAGFLOW_SEED_ANNOTATOR_PASSWORD` from the environment loaded
+from `backend/.env`. It does not print credentials. CI runs the same test in the
+existing `compose-smoke` job after starting and seeding its ephemeral Compose
+stack.
+
 ## Releases
 
 Keep upcoming changes under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md). When

@@ -107,10 +107,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: front/.nvmrc
+          cache: npm
+          cache-dependency-path: front/package-lock.json
+      - run: npm ci
+        working-directory: front
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: front
       - name: Create ephemeral Compose settings
         run: |
           python - <<'PY'
           import secrets
+          import os
           from pathlib import Path
 
           values = {
@@ -128,6 +139,10 @@ jobs:
           env_file = Path("backend/.env")
           env_file.write_text("\n".join(f"{key}={value}" for key, value in values.items()) + "\n")
           env_file.chmod(0o600)
+          password = values["TAGFLOW_SEED_ANNOTATOR_PASSWORD"]
+          with Path(os.environ["GITHUB_ENV"]).open("a") as github_env:
+              github_env.write(f"TAGFLOW_SEED_ANNOTATOR_PASSWORD={password}\n")
+          print(f"::add-mask::{password}")
           PY
       - name: Validate and start Compose
         run: |
@@ -156,6 +171,9 @@ jobs:
           done
           docker compose --env-file backend/.env exec -T backend python -m scripts.seed_db
           docker compose --env-file backend/.env exec -T backend python scripts/compose_smoke.py
+      - name: Run browser onboarding test
+        run: npm run test:e2e
+        working-directory: front
       - name: Stop Compose
         if: always()
         run: docker compose --env-file backend/.env down || true
