@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useTheme } from '../ThemeProvider';
 
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -9,12 +9,15 @@ interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
 
 export const Input: React.FC<InputProps> = ({
   label,
+  id,
   error,
   fullWidth = false,
   className = '',
   ...props
 }) => {
   const { colors } = useTheme();
+  const generatedId = useId();
+  const inputId = id ?? generatedId;
 
   const containerStyles: React.CSSProperties = {
     display: 'flex',
@@ -46,8 +49,17 @@ export const Input: React.FC<InputProps> = ({
 
   return (
     <div style={containerStyles}>
-      {label && <label style={labelStyles}>{label}</label>}
-      <input style={inputStyles} className={className} {...props} />
+      {label && (
+        <label htmlFor={inputId} style={labelStyles}>
+          {label}
+        </label>
+      )}
+      <input
+        id={inputId}
+        style={inputStyles}
+        className={className}
+        {...props}
+      />
       {error && <span style={errorStyles}>{error}</span>}
     </div>
   );
