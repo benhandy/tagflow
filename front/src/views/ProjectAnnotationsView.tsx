@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert } from '../design-system/components/Alert';
 import { Button } from '../design-system/components/Button';
@@ -15,6 +15,11 @@ type LoadResult =
 export function ProjectAnnotationsView() {
   const { projectId = '' } = useParams<{ projectId: string }>();
   const [result, setResult] = useState<LoadResult | null>(null);
+  const [filter, setFilter] = useState<{
+    projectId: string;
+    label: string;
+  } | null>(null);
+  const filterId = useId();
   const projectPath = `/projects/${projectId}`;
 
   useEffect(() => {
@@ -33,6 +38,24 @@ export function ProjectAnnotationsView() {
       active = false;
     };
   }, [projectId]);
+
+  const rows =
+    result?.projectId === projectId && 'data' in result
+      ? result.data.annotations
+      : [];
+  const labelCounts = new Map<string, number>();
+  for (const { label } of rows) {
+    labelCounts.set(label, (labelCounts.get(label) ?? 0) + 1);
+  }
+  const labels = [...labelCounts.keys()].sort((a, b) => a.localeCompare(b));
+  const activeLabel =
+    filter?.projectId === projectId && labelCounts.has(filter.label)
+      ? filter.label
+      : null;
+  const visibleRows =
+    activeLabel === null
+      ? rows
+      : rows.filter(({ label }) => label === activeLabel);
 
   return (
     <section className="mx-auto max-w-5xl space-y-4 p-6">
@@ -56,6 +79,33 @@ export function ProjectAnnotationsView() {
             >
               Download project CSV
             </Button>
+          )}
+          {rows.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor={filterId}>Filter by label</label>
+              <select
+                id={filterId}
+                className="rounded border px-2 py-1"
+                value={activeLabel === null ? '' : `label:${activeLabel}`}
+                onChange={({ target: { value } }) =>
+                  setFilter(
+                    value
+                      ? { projectId, label: value.slice('label:'.length) }
+                      : null,
+                  )
+                }
+              >
+                <option value="">All labels ({rows.length})</option>
+                {labels.map((label) => (
+                  <option key={label} value={`label:${label}`}>
+                    {label || '(Blank label)'} ({labelCounts.get(label)})
+                  </option>
+                ))}
+              </select>
+              <p role="status" className="text-sm text-neutral-text-secondary">
+                Showing {visibleRows.length} of {rows.length} saved annotations
+              </p>
+            </div>
           )}
           {result.data.skipped > 0 && (
             <Alert
@@ -83,7 +133,7 @@ export function ProjectAnnotationsView() {
                   </tr>
                 </thead>
                 <tbody>
-                  {result.data.annotations.map((row) => (
+                  {visibleRows.map((row) => (
                     <tr key={row.id} className="border-b border-neutral-border">
                       <td className="p-3 align-top">
                         <Link
