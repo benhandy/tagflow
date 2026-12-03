@@ -94,6 +94,10 @@ SECRET_KEY=test-only-signing-key-with-32-characters \\
 
 Never point integration tests at a database with useful data. The target does not delete or reset the test database; use it only for disposable synthetic test data.
 
+## Application data inspection
+
+Inspect application rows only in an explicitly configured development database or CI's isolated PostgreSQL service; never use production data for maintenance checks. Repository env examples are placeholders, and make test-db creates a disposable integration-test database, not a copy of application data. When no development or CI database is available, record existing application rows as unverified and do not infer ownership or backfill them.
+
 ## Dependencies
 
 Keep `front/package-lock.json` committed and use `npm ci` for installs. When Python dependency declarations change, update both hashed lockfiles (`requirements.lock` and `requirements-dev.lock`) with pip-tools, then verify a clean install using `pip install --require-hashes`.
