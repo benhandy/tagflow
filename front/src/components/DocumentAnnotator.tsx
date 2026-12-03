@@ -33,6 +33,7 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
 }) => {
   const [selection, setSelection] = useState<any>(null);
   const [annotations, setAnnotations] = useState(document.annotations || []);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,7 +48,8 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
       end: selection.end,
     };
 
-    setAnnotations([...annotations, newAnnotation]);
+    setAnnotations((current) => [...current, newAnnotation]);
+    setHasUnsavedChanges(true);
     setSelection(null);
   };
 
@@ -56,6 +58,7 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
     setError(null);
     try {
       await onSave(annotations);
+      setHasUnsavedChanges(false);
     } catch {
       setError('Failed to save annotations');
     } finally {
@@ -67,9 +70,20 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
     <Card className="p-6 space-y-6">
       <div className="flex justify-between items-center">
         <Typography variant="h3">Document Annotation</Typography>
-        <Button variant="primary" onClick={handleSave} disabled={loading}>
-          {loading ? <LoadingSpinner size="small" /> : 'Save Annotations'}
-        </Button>
+        <div className="flex flex-col items-end gap-1">
+          <Button
+            variant="primary"
+            onClick={handleSave}
+            disabled={loading || !hasUnsavedChanges}
+          >
+            {loading ? <LoadingSpinner size="small" /> : 'Save Annotations'}
+          </Button>
+          <Typography variant="caption" role="status" aria-live="polite">
+            {hasUnsavedChanges
+              ? 'Unsaved changes. Additions and removals persist when you save.'
+              : 'No unsaved changes.'}
+          </Typography>
+        </div>
       </div>
 
       {error && (
@@ -112,11 +126,12 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
                 size="small"
                 disabled={loading}
                 aria-label={`Remove ${ann.label} annotation for ${ann.text}`}
-                onClick={() =>
+                onClick={() => {
                   setAnnotations((current) =>
                     current.filter((_, currentIndex) => currentIndex !== index),
-                  )
-                }
+                  );
+                  setHasUnsavedChanges(true);
+                }}
               >
                 Remove
               </Button>
