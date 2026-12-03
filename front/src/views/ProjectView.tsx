@@ -19,6 +19,7 @@ interface Project {
 
 interface Document {
   id: string;
+  filename?: string | null;
   content: string;
   status: string;
 }
@@ -47,6 +48,7 @@ export const ProjectView: React.FC = () => {
     setDocuments(
       documentResults.map((document: any) => ({
         id: String(document.id),
+        filename: document.filename ?? null,
         content: document.content || '',
         status: document.metadata?.status || document.status || 'pending',
       })),
@@ -66,6 +68,7 @@ export const ProjectView: React.FC = () => {
         setDocuments(
           documentResults.map((document: any) => ({
             id: String(document.id),
+            filename: document.filename ?? null,
             content: document.content || '',
             status: document.metadata?.status || document.status || 'pending',
           })),
@@ -152,6 +155,7 @@ export const ProjectView: React.FC = () => {
                   <SelectableDocument
                     key={document.id}
                     id={document.id}
+                    filename={document.filename}
                     content={document.content}
                     status={document.status}
                     onClick={() =>

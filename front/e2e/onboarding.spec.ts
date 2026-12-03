@@ -86,7 +86,9 @@ test('sign in, create, upload, annotate, save, and reopen a document', async ({
   await expect(page).toHaveURL(/\/projects\/[^/]+\/?$/);
 
   await page
-    .getByRole('button', { name: 'Open document for annotation' })
+    .getByRole('button', {
+      name: 'Open playwright-sample.txt for annotation',
+    })
     .click();
   await expect(
     page.getByRole('heading', { name: 'Annotations (1)' }),
