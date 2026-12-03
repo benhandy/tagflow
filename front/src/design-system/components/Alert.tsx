@@ -5,7 +5,7 @@ type AlertVariant = 'error' | 'success' | 'warning';
 
 interface AlertProps {
   variant: AlertVariant;
-  message: string;
+  message: React.ReactNode;
   onClose?: () => void;
 }
 
@@ -39,6 +39,7 @@ export const Alert: React.FC<AlertProps> = ({ variant, message, onClose }) => {
 
   return (
     <div
+      role={variant === 'error' ? 'alert' : 'status'}
       style={{
         padding: '1rem',
         borderRadius: '0.5rem',

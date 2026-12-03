@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import axios from 'axios';
 import { useBatchAnnotation } from '../contexts/BatchAnnotationContext';
 import { annotationService } from '../services/annotation';
 import { Button } from '../design-system/components/Button';
@@ -6,6 +7,19 @@ import { Alert } from '../design-system/components/Alert';
 import { LoadingSpinner } from '../design-system/components/LoadingSpinner';
 import { Typography } from '../design-system/components/Typography';
 import { Card } from '../design-system/components/Card';
+
+type BatchAnnotationError =
+  'no-documents' | 'ai_not_configured' | 'ai_auth_failed' | 'generic';
+
+const getBatchAnnotationError = (error: unknown): BatchAnnotationError => {
+  if (axios.isAxiosError(error)) {
+    const code = error.response?.data?.error?.code;
+    if (code === 'ai_not_configured' || code === 'ai_auth_failed') {
+      return code;
+    }
+  }
+  return 'generic';
+};
 
 interface BatchAnnotationPanelProps {
   projectId: string;
@@ -18,14 +32,14 @@ export const BatchAnnotationPanel: React.FC<BatchAnnotationPanelProps> = ({
 }) => {
   const { selectedDocuments, clearSelection } = useBatchAnnotation();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<BatchAnnotationError | null>(null);
   const [model, setModel] = useState<'gpt-3.5-turbo' | 'gpt-4'>(
     'gpt-3.5-turbo',
   );
 
   const handleAnnotate = async () => {
     if (selectedDocuments.length === 0) {
-      setError('Please select documents to annotate');
+      setError('no-documents');
       return;
     }
 
@@ -33,14 +47,19 @@ export const BatchAnnotationPanel: React.FC<BatchAnnotationPanelProps> = ({
     setError(null);
 
     try {
-      await annotationService.batchAnnotate(projectId, {
+      const result = await annotationService.batchAnnotate(projectId, {
         documentIds: selectedDocuments,
         model,
       });
+      if (result?.failed_document_ids?.length) {
+        onComplete?.();
+        setError('generic');
+        return;
+      }
       clearSelection();
       onComplete?.();
-    } catch {
-      setError('Failed to annotate documents. Please try again.');
+    } catch (caughtError) {
+      setError(getBatchAnnotationError(caughtError));
     } finally {
       setLoading(false);
     }
@@ -69,7 +88,40 @@ export const BatchAnnotationPanel: React.FC<BatchAnnotationPanelProps> = ({
         {error && (
           <Alert
             variant="error"
-            message={error}
+            message={
+              error === 'no-documents' ? (
+                'Please select documents to annotate.'
+              ) : error === 'ai_not_configured' ? (
+                <>
+                  No OpenAI API key is configured. Follow the{' '}
+                  <a
+                    href="https://github.com/benhandy/tagflow#first-five-minutes-annotate-a-sample-document"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    README setup step
+                  </a>{' '}
+                  to add one. Manual annotation still works.
+                </>
+              ) : error === 'ai_auth_failed' ? (
+                <>
+                  OpenAI authentication failed. The configured key may be
+                  invalid or expired. Check your{' '}
+                  <a
+                    href="https://platform.openai.com/api-keys"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline"
+                  >
+                    OpenAI API keys
+                  </a>
+                  .
+                </>
+              ) : (
+                'Failed to annotate documents. Please try again.'
+              )
+            }
             onClose={() => setError(null)}
           />
         )}

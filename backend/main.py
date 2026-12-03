@@ -5,6 +5,7 @@ from fastapi import FastAPI, HTTPException, Depends, Body, UploadFile, File, Req
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from openai import AuthenticationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from models import User, Project, Document, Annotation
@@ -306,6 +307,13 @@ async def batch_annotate_documents(
             )
             db.add(row)
             saved.append((document.id, annotation))
+        except AuthenticationError as error:
+            await db.rollback()
+            raise APIException(
+                status_code=502,
+                detail="The configured OpenAI API key was rejected.",
+                internal_code="ai_auth_failed",
+            ) from error
         except AIAnnotationError:
             failures.append(document.id)
 
