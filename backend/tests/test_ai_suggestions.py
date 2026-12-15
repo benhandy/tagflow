@@ -72,7 +72,6 @@ async def test_invalid_entity_rejects_the_result(entity) -> None:
         '{"label": "positive", "confidence": 1e999}',
         '{"label": null, "confidence": 0.95}',
         '{"label": "unknown", "confidence": 0.95}',
-        json.dumps({"entities": [FIRST], "confidence": {"score": 0.95}}),
     ],
 )
 @pytest.mark.asyncio
@@ -87,6 +86,18 @@ async def test_invalid_response_shape_or_number_is_a_suggestion_failure(
         await service.annotate_document(source, project, db=None)
 
     create.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_valid_entities_cannot_carry_invalid_batch_confidence() -> None:
+    service, _ = mock_service(
+        json.dumps({"entities": [FIRST], "confidence": {"score": 0.95}})
+    )
+    source = SimpleNamespace(content=SOURCE)
+    project = SimpleNamespace(schema={"labels": ["PERSON"]})
+
+    with pytest.raises(AIAnnotationError, match="Invalid confidence from AI"):
+        await service.annotate_document(source, project, db=None)
 
 
 @pytest.mark.asyncio
