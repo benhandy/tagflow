@@ -128,6 +128,92 @@ def test_annotation_save_is_source_checked_and_atomic() -> None:
     os.getenv("TAGFLOW_RUN_DB_TESTS") != "1",
     reason="requires the isolated PostgreSQL test database",
 )
+def test_annotation_revisions_cover_sequential_saves_and_empty_sets() -> None:
+    with TestClient(app) as client:
+        signup = client.post(
+            "/api/v1/auth/signup",
+            json={
+                "email": f"revision-{uuid.uuid4().hex}@example.test",
+                "password": "temporary-test-password",
+                "name": "Annotation Reviewer",
+            },
+        )
+        assert signup.status_code == 200
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        project = client.post(
+            "/api/projects", headers=headers, json={"name": "Revision test"}
+        )
+        assert project.status_code == 200
+        document_id = _upload_document(client, project.json()["id"], headers)
+        path = f"/api/documents/{document_id}/annotations"
+        revision_header = "X-Annotation-Revision"
+
+        initial = client.get(path, headers=headers)
+        assert initial.json() == []
+        initial_revision = initial.headers[revision_header]
+        first = {
+            "text": "Example",
+            "label": "positive",
+            "start": 0,
+            "end": 7,
+            "confidence": 1,
+        }
+        second = {**first, "label": "neutral"}
+
+        origin = "http://localhost:3000"
+
+        def save(revision, annotations):
+            return client.put(
+                path,
+                headers={**headers, revision_header: revision, "Origin": origin},
+                json=annotations,
+            )
+
+        assert save(initial_revision, [first]).status_code == 200
+        current = client.get(path, headers=headers)
+        assert current.headers[revision_header] != initial_revision
+        stale = save(initial_revision, [second])
+        assert stale.status_code == 409
+        assert stale.headers["Access-Control-Allow-Origin"] == origin
+        assert stale.json()["error"]["code"] == "annotation_revision_conflict"
+        assert client.get(path, headers=headers).json() == current.json()
+
+        assert save(current.headers[revision_header], [second]).status_code == 200
+        edited = client.get(path, headers=headers)
+        assert [row["content"] for row in edited.json()] == [[second]]
+        assert edited.headers[revision_header] != current.headers[revision_header]
+
+        cleared = client.put(path, headers=headers, json=[])
+        assert cleared.status_code == 200  # Existing API clients may omit the revision.
+        empty = client.get(path, headers=headers)
+        assert empty.json() == []
+        assert empty.headers[revision_header] not in {
+            initial_revision,
+            edited.headers[revision_header],
+        }
+        assert save(initial_revision, [first]).status_code == 409
+        assert save(edited.headers[revision_header], [second]).status_code == 409
+        assert client.get(path, headers=headers).json() == []
+        assert save(empty.headers[revision_header], [first]).status_code == 200
+
+        before_source_edit = client.get(path, headers=headers)
+        changed = client.put(
+            f"/api/documents/{document_id}",
+            headers=headers,
+            params={"content": "Example edited"},
+        )
+        assert changed.status_code == 200
+        assert (
+            save(before_source_edit.headers[revision_header], [second]).status_code
+            == 409
+        )
+        assert client.get(path, headers=headers).json() == before_source_edit.json()
+
+
+@pytest.mark.skipif(
+    os.getenv("TAGFLOW_RUN_DB_TESTS") != "1",
+    reason="requires the isolated PostgreSQL test database",
+)
 def test_project_creation_validation_and_ownership() -> None:
     password = "temporary-test-password"
 

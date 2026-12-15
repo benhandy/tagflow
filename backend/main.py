@@ -1,9 +1,19 @@
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 import unicodedata
 from urllib.parse import unquote
 
-from fastapi import FastAPI, HTTPException, Depends, Body, UploadFile, File, Request
+from fastapi import (
+    FastAPI,
+    HTTPException,
+    Depends,
+    Body,
+    UploadFile,
+    File,
+    Request,
+    Header,
+    Response,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -25,6 +35,7 @@ from core.logging import setup_logging, logger
 from core.middleware import error_handler
 from core.spans import read_source_span
 from core.errors import (
+    error_response,
     handle_http_exception,
     handle_rate_limit_exception,
     handle_validation_exception,
@@ -41,6 +52,21 @@ from services.openai_client import (
 MAX_PROJECT_NAME_LENGTH = 100
 MAX_TEXT_UPLOAD_BYTES = 1024 * 1024
 ALLOWED_TEXT_UPLOAD_CONTENT_TYPES = {"text/plain", "application/octet-stream"}
+ANNOTATION_REVISION_HEADER = "X-Annotation-Revision"
+
+
+def _annotation_revision(document_id: UUID, updated_at: datetime | None) -> str:
+    revision = (
+        updated_at.isoformat(timespec="microseconds") if updated_at else "initial"
+    )
+    return f"{document_id}:{revision}"
+
+
+def _advance_document_revision(document: Document) -> None:
+    updated_at = datetime.now(UTC).replace(tzinfo=None)
+    if document.updated_at is not None:
+        updated_at = max(updated_at, document.updated_at + timedelta(microseconds=1))
+    document.updated_at = updated_at
 
 
 def _visible_projects_to(current_user: User):
@@ -117,7 +143,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
-    expose_headers=["X-Request-ID"],
+    expose_headers=["X-Request-ID", ANNOTATION_REVISION_HEADER],
 )
 
 
@@ -322,14 +348,25 @@ async def get_document(
 @app.get("/api/documents/{document_id}/annotations")
 async def get_document_annotations(
     document_id: str,
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     document = await _require_visible_document(db, document_id, current_user)
+    # Read the revision and annotations in one PostgreSQL statement snapshot.
     result = await db.execute(
-        select(Annotation).where(Annotation.document_id == document.id)
+        select(Document.updated_at, Annotation)
+        .select_from(Document)
+        .outerjoin(Annotation, Annotation.document_id == Document.id)
+        .where(Document.id == document.id)
     )
-    annotations = result.scalars().all()
+    rows = result.all()
+    if not rows:
+        raise HTTPException(status_code=404, detail="Document not found")
+    response.headers[ANNOTATION_REVISION_HEADER] = _annotation_revision(
+        document.id, rows[0][0]
+    )
+    response.headers["Cache-Control"] = "no-store"
     return [
         {
             "id": ann.id,
@@ -340,20 +377,32 @@ async def get_document_annotations(
             if ann.created_at
             else None,
         }
-        for ann in annotations
+        for _, ann in rows
+        if ann is not None
     ]
 
 
 @app.put("/api/documents/{document_id}/annotations")
 async def save_document_annotations(
     document_id: str,
+    request: Request,
     annotations: List[dict] = Body(...),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
+    revision: Annotated[str | None, Header(alias=ANNOTATION_REVISION_HEADER)] = None,
 ):
     document = await _require_visible_document(
         db, document_id, current_user, for_update=True
     )
+    if revision is not None and revision != _annotation_revision(
+        document.id, document.updated_at
+    ):
+        return error_response(
+            request,
+            status_code=409,
+            code="annotation_revision_conflict",
+            message="Annotations changed after you opened this document.",
+        )
     source_utf16 = document.content.encode("utf-16-le")
     spans = []
     for value in annotations:
@@ -389,6 +438,8 @@ async def save_document_annotations(
                 confidence_score=1.0,
             )
         )
+    # Mark every successful save, including deletes and writes by older clients.
+    _advance_document_revision(document)
     await db.commit()
     return {"annotations": annotations}
 
@@ -472,9 +523,13 @@ async def update_document(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    document = await _require_visible_document(db, document_id, current_user)
+    document = await _require_visible_document(
+        db, document_id, current_user, for_update=True
+    )
 
-    document.content = content
+    if content != document.content:
+        document.content = content
+        _advance_document_revision(document)
     await db.commit()
     return {"message": "Document updated successfully"}
 

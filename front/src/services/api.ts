@@ -1,6 +1,8 @@
 import axios, { AxiosInstance } from 'axios';
 import type { ProjectAnnotations } from '../types/annotation';
 
+export class AnnotationSaveConflict extends Error {}
+
 export class ApiClient {
   private api: AxiosInstance;
 
@@ -118,16 +120,43 @@ export class ApiClient {
   }
 
   // Annotation endpoints
-  async getDocumentAnnotations(documentId: string) {
-    return this.api
-      .get(`/api/documents/${documentId}/annotations`)
-      .then((res) => res.data);
+  async getDocumentAnnotationSnapshot(documentId: string) {
+    const response = await this.api.get(
+      `/api/documents/${documentId}/annotations`,
+    );
+    const revision = response.headers['x-annotation-revision'];
+    return {
+      annotations: response.data,
+      revision: typeof revision === 'string' && revision ? revision : null,
+    };
   }
 
-  async saveDocumentAnnotations(documentId: string, annotations: unknown[]) {
-    return this.api
-      .put(`/api/documents/${documentId}/annotations`, annotations)
-      .then((res) => res.data);
+  async getDocumentAnnotations(documentId: string) {
+    return (await this.getDocumentAnnotationSnapshot(documentId)).annotations;
+  }
+
+  async saveDocumentAnnotations(
+    documentId: string,
+    annotations: unknown[],
+    revision?: string,
+  ) {
+    try {
+      const response = await this.api.put(
+        `/api/documents/${documentId}/annotations`,
+        annotations,
+        { headers: { 'X-Annotation-Revision': revision } },
+      );
+      return response.data;
+    } catch (error) {
+      if (
+        axios.isAxiosError(error) &&
+        error.response?.status === 409 &&
+        error.response.data?.error?.code === 'annotation_revision_conflict'
+      ) {
+        throw new AnnotationSaveConflict();
+      }
+      throw error;
+    }
   }
 
   async batchAnnotate(projectId: string, documentIds: string[], model: string) {

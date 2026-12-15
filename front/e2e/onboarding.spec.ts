@@ -80,6 +80,11 @@ test('sign in, upload, reject an overlap, save, export, and reopen a document', 
   );
 
   const source = page.getByTestId('annotatable-text');
+  const secondEditor = await page.context().newPage();
+  await secondEditor.goto(page.url());
+  await selectExcerpt(secondEditor.getByTestId('annotatable-text'), later);
+  await secondEditor.getByRole('button', { name: /^positive/ }).click();
+
   await selectExcerpt(source, first);
   await expect(page.getByText(`Selected: ${first}`)).toBeVisible();
   await page.getByRole('button', { name: /^neutral/ }).click();
@@ -112,6 +117,25 @@ test('sign in, upload, reject an overlap, save, export, and reopen a document', 
   await page.getByRole('button', { name: 'Save Annotations' }).click();
   await expect(page.getByRole('heading', { name: projectName })).toBeVisible();
   await expect(page.getByRole('status')).toContainText('Annotations saved.');
+  const staleSave = secondEditor.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().endsWith('/annotations'),
+  );
+  await secondEditor.getByRole('button', { name: 'Save Annotations' }).click();
+  expect((await staleSave).status()).toBe(409);
+  await expect(secondEditor.getByRole('alert')).toContainText(
+    'Annotations changed after you opened this document.',
+  );
+  await expect(secondEditor.getByRole('status')).toContainText(
+    'Unsaved changes.',
+  );
+  await expect(
+    secondEditor.getByRole('button', {
+      name: `Remove positive annotation for ${later}`,
+    }),
+  ).toBeVisible();
+  await secondEditor.close();
   await expect(
     page.getByRole('heading', { name: 'Batch Annotation' }),
   ).toBeVisible();

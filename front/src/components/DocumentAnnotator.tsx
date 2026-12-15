@@ -6,6 +6,7 @@ import { AnnotationToolbar } from './AnnotationToolbar';
 import { Alert } from '../design-system/components/Alert';
 import { LoadingSpinner } from '../design-system/components/LoadingSpinner';
 import { Button } from '../design-system/components/Button';
+import { AnnotationSaveConflict } from '../services/api';
 
 interface DocumentAnnotatorProps {
   document: {
@@ -75,8 +76,12 @@ export const DocumentAnnotator: React.FC<DocumentAnnotatorProps> = ({
     try {
       await onSave(annotations);
       setHasUnsavedChanges(false);
-    } catch {
-      setError('Failed to save annotations');
+    } catch (error) {
+      setError(
+        error instanceof AnnotationSaveConflict
+          ? 'Annotations changed after you opened this document. Your edits are still here. Open the document in another tab to review the latest version.'
+          : 'Failed to save annotations',
+      );
     } finally {
       setLoading(false);
     }

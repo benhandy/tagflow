@@ -39,6 +39,7 @@ export const DocumentAnnotationView: React.FC = () => {
   const [project, setProject] = useState<ProjectRecord | null>(null);
   const [annotations, setAnnotations] = useState<SpanAnnotation[]>([]);
   const [suggestions, setSuggestions] = useState<AnnotationRecord[]>([]);
+  const [revision, setRevision] = useState<string | null>(null);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState<{ key: string; message: string } | null>(
     null,
@@ -50,14 +51,15 @@ export const DocumentAnnotationView: React.FC = () => {
     Promise.all([
       apiClient.getDocument(documentId),
       apiClient.getProject(projectId),
-      apiClient.getDocumentAnnotations(documentId),
+      apiClient.getDocumentAnnotationSnapshot(documentId),
     ])
-      .then(([documentResult, projectResult, annotationResults]) => {
+      .then(([documentResult, projectResult, snapshot]) => {
         if (!active) return;
         setError(null);
         setDocument(documentResult);
         setProject(projectResult);
-        const rows = annotationResults as AnnotationRecord[];
+        setRevision(snapshot.revision);
+        const rows = snapshot.annotations as AnnotationRecord[];
         setAnnotations(
           rows.flatMap((row) =>
             row.source === 'manual' && Array.isArray(row.content)
@@ -86,7 +88,12 @@ export const DocumentAnnotationView: React.FC = () => {
   }, [documentId, projectId, requestKey]);
 
   const saveAnnotations = async (updatedAnnotations: SpanAnnotation[]) => {
-    await apiClient.saveDocumentAnnotations(documentId, updatedAnnotations);
+    if (!revision) throw new Error('Annotation revision unavailable');
+    await apiClient.saveDocumentAnnotations(
+      documentId,
+      updatedAnnotations,
+      revision,
+    );
     setAnnotations(updatedAnnotations);
     navigate(`/projects/${projectId}`, { state: { annotationsSaved: true } });
   };
