@@ -614,25 +614,49 @@ async def upload_text_document(
 @app.post("/api/projects/{project_id}/documents/batch")
 async def upload_documents(
     project_id: str,
+    request: Request,
     files: List[UploadFile] = File(...),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     project = await _require_visible_project(db, project_id, current_user)
-    try:
-        uploaded_docs = []
-        for file in files:
-            content = await file.read()
-            doc = Document(
-                project_id=project.id, content=content.decode(), status="pending"
+    documents = []
+    total_bytes = 0
+    for file in files:
+        content_bytes = await file.read(MAX_TEXT_UPLOAD_BYTES + 1)
+        if len(content_bytes) > MAX_TEXT_UPLOAD_BYTES:
+            return error_response(
+                request,
+                status_code=413,
+                code="upload_file_too_large",
+                message="Text files must be 1 MiB or smaller.",
             )
-            db.add(doc)
-            uploaded_docs.append(doc)
 
-        await db.commit()
-        return {"message": f"Successfully uploaded {len(uploaded_docs)} documents"}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        total_bytes += len(content_bytes)
+        if total_bytes > settings.MAX_UPLOAD_SIZE:
+            return error_response(
+                request,
+                status_code=413,
+                code="upload_batch_too_large",
+                message="The combined file size exceeds the batch limit.",
+            )
+
+        try:
+            content = content_bytes.decode("utf-8")
+        except UnicodeDecodeError:
+            return error_response(
+                request,
+                status_code=422,
+                code="upload_file_invalid_utf8",
+                message="Text files must be valid UTF-8.",
+            )
+        documents.append(
+            Document(project_id=project.id, content=content, status="pending")
+        )
+
+    db.add_all(documents)
+    await db.commit()
+    return {"message": f"Successfully uploaded {len(documents)} documents"}
 
 
 if __name__ == "__main__":

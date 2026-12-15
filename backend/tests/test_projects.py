@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from psycopg2.extras import Json
 
+from core.config import settings
 from database import engine
 from main import app
 
@@ -208,6 +209,65 @@ def test_annotation_revisions_cover_sequential_saves_and_empty_sets() -> None:
             == 409
         )
         assert client.get(path, headers=headers).json() == before_source_edit.json()
+
+
+@pytest.mark.skipif(
+    os.getenv("TAGFLOW_RUN_DB_TESTS") != "1",
+    reason="requires the isolated PostgreSQL test database",
+)
+def test_legacy_batch_upload_limits_are_atomic(monkeypatch) -> None:
+    monkeypatch.setattr("main.MAX_TEXT_UPLOAD_BYTES", 4)
+    monkeypatch.setattr(settings, "MAX_UPLOAD_SIZE", 7)
+
+    with TestClient(app) as client:
+        signup = client.post(
+            "/api/v1/auth/signup",
+            json={
+                "email": f"batch-review-{uuid.uuid4().hex}@example.test",
+                "password": "temporary-test-password",
+                "name": "Batch Reviewer",
+            },
+        )
+        assert signup.status_code == 200
+        headers = {"Authorization": f"Bearer {signup.json()['access_token']}"}
+        project = client.post(
+            "/api/projects", headers=headers, json={"name": "Batch boundaries"}
+        )
+        assert project.status_code == 200
+        documents_path = f"/api/projects/{project.json()['id']}/documents"
+
+        def upload(*contents: bytes):
+            return client.post(
+                f"{documents_path}/batch",
+                headers=headers,
+                files=[
+                    ("files", (f"sample-{index}.txt", content, "text/plain"))
+                    for index, content in enumerate(contents)
+                ],
+            )
+
+        def uploaded_documents():
+            response = client.get(documents_path, headers=headers)
+            assert response.status_code == 200
+            return {row["id"]: row["content"] for row in response.json()}
+
+        # The first file is exactly at its limit. Together, both files are
+        # exactly at the batch limit because the accent occupies two bytes.
+        accepted = upload(b"abcd", "éx".encode())
+        assert accepted.status_code == 200
+        assert accepted.json() == {"message": "Successfully uploaded 2 documents"}
+        before = uploaded_documents()
+        assert sorted(before.values()) == ["abcd", "éx"]
+
+        for contents, status, code in (
+            ((b"a", b"12345"), 413, "upload_file_too_large"),
+            ((b"abcd", "éxy".encode()), 413, "upload_batch_too_large"),
+            ((b"ok", bytes([255])), 422, "upload_file_invalid_utf8"),
+        ):
+            rejected = upload(*contents)
+            assert rejected.status_code == status
+            assert rejected.json()["error"]["code"] == code
+            assert uploaded_documents() == before
 
 
 @pytest.mark.skipif(
