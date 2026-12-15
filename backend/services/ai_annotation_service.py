@@ -60,8 +60,12 @@ class AIAnnotationService:
         project: Project,
         db: AsyncSession,
         retry_count: int = 0,
+        *,
+        temperature: float | None = None,
     ) -> Dict[str, Any]:
         """Annotate a single document with retry logic and confidence thresholding"""
+        if temperature is None:
+            temperature = self.temperature
         try:
             system_prompt = await self.generate_system_prompt(project.schema)
 
@@ -72,7 +76,7 @@ class AIAnnotationService:
                     {"role": "system", "content": system_prompt},
                     {"role": "user", "content": document.content},
                 ],
-                temperature=self.temperature,
+                temperature=temperature,
                 max_tokens=1000,
             )
 
@@ -88,10 +92,12 @@ class AIAnnotationService:
                 await self._store_successful_prompt(db, system_prompt, document, result)
                 return result
             elif retry_count < self.max_retries:
-                # Retry with adjusted temperature
-                self.temperature -= 0.1
                 return await self.annotate_document(
-                    document, project, db, retry_count + 1
+                    document,
+                    project,
+                    db,
+                    retry_count + 1,
+                    temperature=max(0.0, temperature - 0.1),
                 )
             else:
                 return self._create_low_confidence_result()
@@ -105,7 +111,7 @@ class AIAnnotationService:
         except Exception as e:
             if retry_count < self.max_retries:
                 return await self.annotate_document(
-                    document, project, db, retry_count + 1
+                    document, project, db, retry_count + 1, temperature=temperature
                 )
             raise AIAnnotationError(
                 f"Failed to annotate document after {self.max_retries} retries: {str(e)}"
