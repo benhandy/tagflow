@@ -4,9 +4,11 @@ from models import Document, Project, Annotation
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 import json
+import math
 from enum import Enum
 import numpy as np
 from .prompt_templates import PromptManager, AnnotationType
+from core.spans import read_source_span
 from services.openai_client import AIConfigurationError, get_openai_client
 
 
@@ -14,6 +16,13 @@ class AnnotationConfidence(Enum):
     LOW = 0.6
     MEDIUM = 0.8
     HIGH = 0.9
+
+
+def _finite_json_number(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("AI response contains a non-finite number")
+    return number
 
 
 class AIAnnotationService:
@@ -36,6 +45,7 @@ class AIAnnotationService:
         task_type = {
             "classification": AnnotationType.CLASSIFICATION,
             "ner": AnnotationType.ENTITY_RECOGNITION,
+            "entity_recognition": AnnotationType.ENTITY_RECOGNITION,
             "sentiment": AnnotationType.SENTIMENT,
             "relation": AnnotationType.RELATION,
         }.get(schema_type, AnnotationType.CLASSIFICATION)
@@ -67,7 +77,9 @@ class AIAnnotationService:
             )
 
             result = self._parse_ai_response(
-                response.choices[0].message.content or "{}"
+                response.choices[0].message.content or "{}",
+                source=document.content,
+                project_schema=project.schema,
             )
 
             # Apply confidence thresholding
@@ -99,22 +111,66 @@ class AIAnnotationService:
                 f"Failed to annotate document after {self.max_retries} retries: {str(e)}"
             )
 
-    def _parse_ai_response(self, content: str) -> Dict[str, Any]:
-        """Parse and validate AI response"""
+    def _parse_ai_response(
+        self, content: str, *, source: str, project_schema: dict
+    ) -> dict[str, Any]:
+        """Check that suggestions are safe to store and that entity spans match the source."""
         try:
-            if isinstance(content, str):
-                content = json.loads(content)
+            result = json.loads(
+                content,
+                parse_float=_finite_json_number,
+                parse_constant=_finite_json_number,
+            )
+        except ValueError:
+            raise AIAnnotationError("Invalid JSON response from AI") from None
+        if not isinstance(result, dict):
+            raise AIAnnotationError("AI response must be a JSON object")
 
-            # Normalize confidence scores
-            if "label" in content:
-                content["confidence"] = float(content["confidence"])
-            elif "entities" in content:
-                for entity in content["entities"]:
-                    entity["confidence"] = float(entity["confidence"])
+        if "label" in result or "confidence" in result:
+            try:
+                confidence = float(result["confidence"])
+            except (KeyError, TypeError, ValueError, OverflowError):
+                raise AIAnnotationError("Invalid confidence from AI") from None
+            if not 0 <= confidence <= 1:
+                raise AIAnnotationError("Invalid confidence from AI")
+            result["confidence"] = confidence
 
-            return content
-        except json.JSONDecodeError:
-            raise AIAnnotationError("Invalid JSON response from AI")
+        expected_labels = project_schema.get("labels", [])
+        if "entities" not in result:
+            if "label" in result:
+                label = result["label"]
+                if (
+                    not isinstance(label, str)
+                    or not label.strip()
+                    or (expected_labels and label not in expected_labels)
+                ):
+                    raise AIAnnotationError(
+                        "An AI label does not match the project labels"
+                    )
+            return result
+
+        if not isinstance(result["entities"], list) or "label" in result:
+            raise AIAnnotationError("Invalid entity suggestions from AI")
+
+        source_utf16 = source.encode("utf-16-le")
+        entities = []
+        seen = set()
+        for entity in result["entities"]:
+            span = read_source_span(entity, source_utf16)
+            if (
+                span is None
+                or not span.label.strip()
+                or (expected_labels and span.label not in expected_labels)
+            ):
+                raise AIAnnotationError(
+                    "An AI entity does not match the source or labels"
+                )
+            key = (span.start, span.end, span.label)
+            if key not in seen:
+                seen.add(key)
+                entities.append({**entity, "confidence": span.confidence})
+        result["entities"] = entities
+        return result
 
     def _check_confidence_threshold(self, result: Dict[str, Any]) -> bool:
         """Check if annotation meets confidence threshold"""
