@@ -61,6 +61,13 @@ def _annotation_revision(document_id: UUID, updated_at: datetime | None) -> str:
     return f"{document_id}:{revision}"
 
 
+def _advance_document_revision(document: Document) -> None:
+    updated_at = datetime.now(UTC).replace(tzinfo=None)
+    if document.updated_at is not None:
+        updated_at = max(updated_at, document.updated_at + timedelta(microseconds=1))
+    document.updated_at = updated_at
+
+
 def _visible_projects_to(current_user: User):
     if current_user.role == UserRole.ADMIN:
         return true()
@@ -429,10 +436,7 @@ async def save_document_annotations(
             )
         )
     # Mark every successful save, including deletes and writes by older clients.
-    updated_at = datetime.now(UTC).replace(tzinfo=None)
-    if document.updated_at is not None:
-        updated_at = max(updated_at, document.updated_at + timedelta(microseconds=1))
-    document.updated_at = updated_at
+    _advance_document_revision(document)
     await db.commit()
     return {"annotations": annotations}
 
@@ -516,9 +520,13 @@ async def update_document(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    document = await _require_visible_document(db, document_id, current_user)
+    document = await _require_visible_document(
+        db, document_id, current_user, for_update=True
+    )
 
-    document.content = content
+    if content != document.content:
+        document.content = content
+        _advance_document_revision(document)
     await db.commit()
     return {"message": "Document updated successfully"}
 

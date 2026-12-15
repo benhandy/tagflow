@@ -191,6 +191,19 @@ def test_annotation_revisions_cover_sequential_saves_and_empty_sets() -> None:
         assert client.get(path, headers=headers).json() == []
         assert save(empty.headers[revision_header], [first]).status_code == 200
 
+        before_source_edit = client.get(path, headers=headers)
+        changed = client.put(
+            f"/api/documents/{document_id}",
+            headers=headers,
+            params={"content": "Example edited"},
+        )
+        assert changed.status_code == 200
+        assert (
+            save(before_source_edit.headers[revision_header], [second]).status_code
+            == 409
+        )
+        assert client.get(path, headers=headers).json() == before_source_edit.json()
+
 
 @pytest.mark.skipif(
     os.getenv("TAGFLOW_RUN_DB_TESTS") != "1",
