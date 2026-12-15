@@ -149,6 +149,20 @@ def test_signup_manual_annotation_and_mocked_ai_work_without_provider_key(
         )
         assert second_document.status_code == 201
         second_id = second_document.json()["id"]
+        invalid_suggestions = client.post(
+            f"/api/annotations/batch/{project_id}",
+            headers=headers,
+            json=[second_id],
+        )
+        assert invalid_suggestions.status_code == 200
+        assert invalid_suggestions.json()["annotations"] == []
+        assert invalid_suggestions.json()["failed_document_ids"] == [second_id]
+        assert (
+            client.get(
+                f"/api/documents/{second_id}/annotations", headers=headers
+            ).json()
+            == []
+        )
         second_span = {
             "start": 3,
             "end": 12,

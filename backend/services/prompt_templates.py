@@ -49,7 +49,7 @@ class PromptTemplate:
                 Identify and label entities in the text according to the provided schema.
                 
                 Key Requirements:
-                1. Identify exact entity boundaries
+                1. Use exact excerpts with zero-based UTF-16 code unit offsets and an exclusive end
                 2. Handle nested entities
                 3. Consider context for ambiguous cases
                 4. Provide confidence scores for each entity

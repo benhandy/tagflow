@@ -8,7 +8,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from openai import AuthenticationError
-from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from database import get_db
 from models import User, UserRole, Project, Document, Annotation
@@ -24,6 +23,7 @@ from api.health import router as health_router
 from core.config import settings
 from core.logging import setup_logging, logger
 from core.middleware import error_handler
+from core.spans import read_source_span
 from core.errors import (
     handle_http_exception,
     handle_rate_limit_exception,
@@ -41,27 +41,6 @@ from services.openai_client import (
 MAX_PROJECT_NAME_LENGTH = 100
 MAX_TEXT_UPLOAD_BYTES = 1024 * 1024
 ALLOWED_TEXT_UPLOAD_CONTENT_TYPES = {"text/plain", "application/octet-stream"}
-
-
-class SavedSpan(BaseModel):
-    text: str
-    label: str
-    start: int = Field(strict=True, ge=0)
-    end: int = Field(strict=True, gt=0)
-    confidence: float = Field(ge=0, le=1)
-
-
-def _read_source_span(value: object, source_utf16: bytes) -> SavedSpan | None:
-    try:
-        span = SavedSpan.model_validate(value)
-        excerpt_utf16 = span.text.encode("utf-16-le")
-    except (ValidationError, UnicodeEncodeError):
-        return None
-    if span.end <= span.start or 2 * span.end > len(source_utf16):
-        return None
-    if source_utf16[2 * span.start : 2 * span.end] != excerpt_utf16:
-        return None
-    return span
 
 
 def _visible_projects_to(current_user: User):
@@ -272,7 +251,7 @@ async def get_project_annotations(
         saved_at = record.created_at.replace(tzinfo=UTC) if record.created_at else None
         source_utf16 = source.encode("utf-16-le")
         for index, value in enumerate(record.content):
-            span = _read_source_span(value, source_utf16)
+            span = read_source_span(value, source_utf16)
             if span is None:
                 skipped += 1
                 continue
@@ -378,7 +357,7 @@ async def save_document_annotations(
     source_utf16 = document.content.encode("utf-16-le")
     spans = []
     for value in annotations:
-        span = _read_source_span(value, source_utf16)
+        span = read_source_span(value, source_utf16)
         if span is None:
             raise APIException(
                 status_code=422,
