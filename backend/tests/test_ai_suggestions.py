@@ -110,3 +110,25 @@ async def test_configured_classification_remains_a_suggestion() -> None:
         "label": "positive",
         "confidence": 0.95,
     }
+
+
+@pytest.mark.parametrize(
+    ("starting_temperature", "attempt_temperatures"),
+    [(0.3, [0.3, 0.2, 0.1]), (0.05, [0.05, 0.0, 0.0])],
+)
+@pytest.mark.asyncio
+async def test_low_confidence_retries_reset_temperature_per_document(
+    starting_temperature, attempt_temperatures
+) -> None:
+    service, create = mock_service('{"label": "positive", "confidence": 0.5}')
+    service.temperature = starting_temperature
+    project = SimpleNamespace(schema={"labels": ["positive"]})
+
+    for text in ("First document", "Second document"):
+        result = await service.annotate_document(
+            SimpleNamespace(content=text), project, db=None
+        )
+        assert result["needs_review"] is True
+
+    temperatures = [call.kwargs["temperature"] for call in create.await_args_list]
+    assert temperatures == pytest.approx(attempt_temperatures * 2)
