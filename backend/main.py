@@ -35,6 +35,7 @@ from core.logging import setup_logging, logger
 from core.middleware import error_handler
 from core.spans import read_source_span
 from core.errors import (
+    error_response,
     handle_http_exception,
     handle_rate_limit_exception,
     handle_validation_exception,
@@ -384,6 +385,7 @@ async def get_document_annotations(
 @app.put("/api/documents/{document_id}/annotations")
 async def save_document_annotations(
     document_id: str,
+    request: Request,
     annotations: List[dict] = Body(...),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -395,10 +397,11 @@ async def save_document_annotations(
     if revision is not None and revision != _annotation_revision(
         document.id, document.updated_at
     ):
-        raise APIException(
+        return error_response(
+            request,
             status_code=409,
-            detail="Annotations changed after you opened this document.",
-            internal_code="annotation_revision_conflict",
+            code="annotation_revision_conflict",
+            message="Annotations changed after you opened this document.",
         )
     source_utf16 = document.content.encode("utf-16-le")
     spans = []

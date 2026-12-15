@@ -160,9 +160,13 @@ def test_annotation_revisions_cover_sequential_saves_and_empty_sets() -> None:
         }
         second = {**first, "label": "neutral"}
 
+        origin = "http://localhost:3000"
+
         def save(revision, annotations):
             return client.put(
-                path, headers={**headers, revision_header: revision}, json=annotations
+                path,
+                headers={**headers, revision_header: revision, "Origin": origin},
+                json=annotations,
             )
 
         assert save(initial_revision, [first]).status_code == 200
@@ -170,6 +174,7 @@ def test_annotation_revisions_cover_sequential_saves_and_empty_sets() -> None:
         assert current.headers[revision_header] != initial_revision
         stale = save(initial_revision, [second])
         assert stale.status_code == 409
+        assert stale.headers["Access-Control-Allow-Origin"] == origin
         assert stale.json()["error"]["code"] == "annotation_revision_conflict"
         assert client.get(path, headers=headers).json() == current.json()
 
