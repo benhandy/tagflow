@@ -16,11 +16,13 @@ CI compares every active `/api/` route with this document.
 | List saved project annotations | `GET /api/projects/{project_id}/annotations` | Bearer token and project visibility | `backend/main.py` |
 | List project documents | `GET /api/projects/{project_id}/documents` | Bearer token | `backend/main.py` |
 | Upload one text document | `POST /api/projects/{project_id}/documents` (multipart `file`; UTF-8 `.txt`, max 1 MiB) | Bearer token | `backend/main.py` |
-| Upload documents | `POST /api/projects/{project_id}/documents/batch` (multipart `files`) | Bearer token | `backend/main.py` |
+| Upload documents | `POST /api/projects/{project_id}/documents/batch` (multipart `files`; UTF-8, max 1 MiB/file and 10 MiB combined by default) | Bearer token | `backend/main.py` |
 | Read document | `GET /api/documents/{document_id}` | Bearer token | `backend/main.py` |
 | Read annotations | `GET /api/documents/{document_id}/annotations` | Bearer token | `backend/main.py` |
 | Save manual annotations | `PUT /api/documents/{document_id}/annotations` | Bearer token | `backend/main.py` |
 | Request batch AI suggestions | `POST /api/annotations/batch/{project_id}` (1–20 document UUIDs) | Bearer token and OpenAI key | `backend/main.py` |
+
+Legacy batch uploads accept UTF-8 file content up to 1 MiB per file and up to 10 MiB of combined file content by default (`MAX_UPLOAD_SIZE` in bytes). Both limits include the exact boundary. Over-limit batches return `413` with `upload_file_too_large` or `upload_batch_too_large`. Files that cannot be decoded as UTF-8 return `422` with `upload_file_invalid_utf8`. If any file fails these checks, the entire batch is rejected. FastAPI parses and can spool the multipart parts before the route runs. These limits bound reads and writes inside the handler. A proxy or ingress must enforce any limit on the raw HTTP body, including multipart overhead.
 
 Manual annotation works without an OpenAI key. The batch AI endpoint returns `503` when no key is configured.
 
