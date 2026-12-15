@@ -26,6 +26,8 @@ Manual annotation works without an OpenAI key. The batch AI endpoint returns `50
 
 Document annotation records include `source` (`manual` or `ai`), `verified` (the stored verification flag), and `created_at` (UTC record time). Document status is `annotated` when a manual save exists. AI suggestions are listed separately in the annotator.
 
+The annotation GET includes an opaque `X-Annotation-Revision` header, including for an empty annotation set. Send it back on PUT to get `409` (`annotation_revision_conflict`) if a newer save or document edit has occurred. Clients that omit the header retain last-write-wins behavior. Every successful save advances the revision, including a save that clears all manual annotations.
+
 Project annotations are one row per human-saved span. `saved_at` is the UTC save time of the document's annotation set. Per-span timestamps would require a data-model change and aren't planned. Offsets are zero-based UTF-16 code units with an exclusive end. The response reports any unreadable manual entries in `skipped`.
 
 API errors use a consistent `{ "error": { "code", "message", "request_id", "details" } }` envelope. Server errors omit exception text, and validation details omit submitted values.
